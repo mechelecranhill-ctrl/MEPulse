@@ -1,6 +1,11 @@
 const API_URL = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
 const headers = { 'Content-Type': 'application/json' };
 
+function isExcludedFromContractCalc(st){
+    const n = String(st || '').toUpperCase().replace(/[^A-Z]/g, '');
+    return ['QUOTATION','QUOAPP','QUOREJ','INDENT','INDENTAPPROVED'].includes(n);
+}
+
 function formatShortDate(dateStr){
     if(!dateStr) return '';
     const d = new Date(dateStr);
@@ -332,7 +337,7 @@ async function buildBlueformData(id, sharedData = null) {
     } else {
         const [interimRes, woRes, areaRes] = await Promise.all([
            fetch(`${API_URL}/rest/v1/interims?contract_id=eq.${c.id}&order=date_received.asc`, { headers }),
-           fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${c.id}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ)`, { headers }),
+           fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${c.id}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ,INDENT,%22INDENT%20APPROVED%22)`, { headers }),
            fetch(`${API_URL}/rest/v1/contract?id=eq.${c.id}&select=area_code`, { headers })
         ]);
        allInterims = await interimRes.json();
@@ -346,6 +351,7 @@ async function buildBlueformData(id, sharedData = null) {
             .forEach((a, i) => { localDistrictPriority[a] = i + 1; });
     }
 
+    allWO = allWO.filter(w => Number(w.id) === Number(data.id) || !isExcludedFromContractCalc(w.status));
     const sortedAllWO = sortWOChronological(allWO, localDistrictPriority);
 
     const cutoffDate = new Date(data.qpb_date);
@@ -506,7 +512,7 @@ const combinedDesc = uniqueDescriptions.join(', ');
     } else {
         const [interimRes, woRes, areaRes] = await Promise.all([
             fetch(`${API_URL}/rest/v1/interims?contract_id=eq.${c.id}&order=date_received.asc`, { headers }),
-            fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${c.id}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ)`, { headers }),
+            fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${c.id}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ,INDENT,%22INDENT%20APPROVED%22)`, { headers }),
             fetch(`${API_URL}/rest/v1/contract?id=eq.${c.id}&select=area_code`, { headers })
         ]);
         allInterims = await interimRes.json();
@@ -521,6 +527,7 @@ const combinedDesc = uniqueDescriptions.join(', ');
 
     const groupIds = new Set(ids.map(Number));
 
+    allWO = allWO.filter(w => groupIds.has(Number(w.id)) || !isExcludedFromContractCalc(w.status));
     const sortedAllWO = sortWOChronological(allWO, localDistrictPriority);
 
     const cutoffDate = new Date(Math.max(...woResults.map(wo => new Date(wo.qpb_date))));
@@ -944,7 +951,7 @@ async function bulkDownloadBlueform() {
     try {
         const [interimRes, woRes, areaRes] = await Promise.all([
            fetch(`${API_URL}/rest/v1/interims?contract_id=eq.${contractId}&order=date_received.asc`, { headers }),
-           fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ)`, { headers }),
+           fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&status=not.in.(QUOTATION,QUO-APP,QUO-REJ,INDENT,%22INDENT%20APPROVED%22)`, { headers }),
            fetch(`${API_URL}/rest/v1/contract?id=eq.${contractId}&select=area_code`, { headers })
         ]);
         const allInterims = await interimRes.json();
