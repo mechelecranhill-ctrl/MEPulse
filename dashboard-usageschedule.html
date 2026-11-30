@@ -1270,7 +1270,12 @@ async function loadSingleContract(id){
         renderContractInfo(c);
 
         const { works: rawWorks, interims } = await getUsageData(id, c);
-        allWorks = rawWorks.filter(w => !['QUOTATION', 'QUO-APP', 'QUO-REJ'].includes((w.status || '').toUpperCase().trim()));
+        allWorks = rawWorks.filter(w => {
+            if (['QUOTATION', 'QUO-APP', 'QUO-REJ'].includes((w.status || '').toUpperCase().trim())) return false;
+            // INDENT / INDENT APPROVED yang tak pernah ada blueform -> jangan paparkan
+            if (isIndentStatus(w.status) && !w.blueform_created_at) return false;
+            return true;
+        });
         currentContractData = c;
         currentInterimsData = interims;
 
