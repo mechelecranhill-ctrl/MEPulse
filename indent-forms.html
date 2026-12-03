@@ -71,6 +71,13 @@ body{
   box-shadow:0 8px 20px rgba(8,40,110,.18);transition:transform .2s,box-shadow .2s;
 }
 .btn-new:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(8,40,110,.26)}
+.search-container{flex-shrink:0;margin-bottom:12px}
+.search-box{
+  width:100%;padding:10px 15px;border-radius:12px;border:1px solid rgba(255,255,255,.55);
+  background:rgba(255,255,255,.96);color:var(--ink);font-family:inherit;font-size:13px;outline:none;
+  box-shadow:0 8px 20px rgba(8,40,110,.14);transition:border-color .2s,box-shadow .2s;
+}
+.search-box:focus{border-color:var(--ios-blue);box-shadow:0 8px 20px rgba(8,40,110,.14),0 0 0 3px rgba(0,122,255,.25)}
 
 /* ---- list cards ---- */
 .c-card{
@@ -308,6 +315,9 @@ body.is-guest .admin{display:none!important}
 <div class="main">
   <div class="side">
     <button class="btn-new admin" onclick="showNew()"><i class="fa fa-plus"></i> Register Indent</button>
+    <div class="search-container">
+      <input type="text" id="contractSearch" class="search-box" placeholder="Search Code/Indent" oninput="debouncedFilterIndents()">
+    </div>
     <div id="list"></div>
   </div>
   <div class="detail" id="detail"><div class="empty"><i class="fa-regular fa-file-lines"></i><b>Select an indent</b><span>or create a new one.</span></div></div>
@@ -489,19 +499,35 @@ async function api(path, opt) {
   return r.status === 204 ? null : r.json().catch(() => null);
 }
 
+const selectedSectionName = new URLSearchParams(window.location.search).get('section');
+let searchTimeout = null;
+
+function debouncedFilterIndents() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(renderList, 150);
+}
+
 async function fetchUnits() {
   const units = await api('units?select=id,unit_name,section_id');
   allUnits = units || [];
   unitMap = {};
   allUnits.forEach(u => { unitMap[u.id] = u; });
 
-  document.getElementById('unitNav').innerHTML = allUnits.map(u =>
+  // Sama seperti dashboard: kalau ada ?section=, papar unit seksyen itu sahaja
+  const navUnits = selectedSectionName
+    ? allUnits.filter(u => String(u.section_id) === String(selectedSectionName))
+    : allUnits;
+  const showUnits = navUnits.length ? navUnits : allUnits;
+
+  document.getElementById('unitNav').innerHTML = showUnits.map(u =>
     `<button class="unit-pill" id="unit-${u.id}" onclick="selectUnit(${u.id})">${esc(u.unit_name)}</button>`).join('');
-  if (allUnits.length) selectUnit(allUnits[0].id);
+  if (showUnits.length) selectUnit(showUnits[0].id);
 }
 
 async function selectUnit(id) {
   unitId = id; current = null;
+  const searchEl = document.getElementById('contractSearch');
+  if (searchEl) searchEl.value = '';
   document.querySelectorAll('.unit-pill').forEach(b => b.classList.toggle('active', b.id === 'unit-' + id));
   document.getElementById('detail').innerHTML = '<div class="empty"><i class="fa-regular fa-file-lines"></i><b>Select an indent</b><span>or create a new one.</span></div>';
   const [cs, ins] = await Promise.all([
@@ -519,7 +545,10 @@ async function selectUnit(id) {
 function renderList() {
   const el = document.getElementById('list');
   if (!indents.length) { el.innerHTML = '<div class="empty">No indents.</div>'; return; }
-  const sorted = indents.slice().sort(compareIndents);
+  const q = (document.getElementById('contractSearch')?.value || '').trim().toLowerCase();
+  const sorted = indents.slice().sort(compareIndents).filter(i =>
+    !q || [i.contract_code, i.indent_code, i.indent_name].some(v => String(v || '').toLowerCase().includes(q)));
+  if (!sorted.length) { el.innerHTML = '<div class="empty">No indents match.</div>'; return; }
   el.innerHTML = sorted.map(i => {
     const used = usedOf[i.id] || 0, pct = Math.min(100, used / i.indent_sum * 100);
     const cls = used > i.indent_sum ? 'over' : pct >= 90 ? 'warn' : '';
