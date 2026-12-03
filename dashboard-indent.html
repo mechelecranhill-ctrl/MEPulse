@@ -354,6 +354,16 @@
         .avg-item { font-size: 10px; font-weight: 700; color: #48484a; }
         .manage-btn { background: #f2f2f7; border: none; padding: 5px 12px; border-radius: 8px; font-size: 11px; font-weight: 700; color: var(--ios-blue); cursor: pointer; }
         #selectedSectionContainer { flex: 1; overflow-y: auto; padding-right: 5px; }
+        .wo-row { background: #fff; border: 1px solid #e5e5ea; border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+        .wo-row-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .wo-id { font-weight: 800; font-size: 13px; color: var(--ios-blue); }
+        .wo-desc { font-size: 11px; color: #48484a; margin-top: 4px; line-height: 1.35; }
+        .wo-amt { font-size: 11px; font-weight: 700; color: #3a3a3c; margin-top: 4px; }
+        .wo-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: #8E8E9324; color: #636366; font-size: 9.5px; font-weight: 800; letter-spacing: .3px; white-space: nowrap; }
+        .wo-tag.APPROVED, .wo-tag.APP-HOD, .wo-tag.CLAIMED, .wo-tag.INDENT-APPROVED { background: #34C75920; color: #1f8a3b; }
+        .wo-tag.BLUEFORM { background: #007AFF20; color: #0060d0; }
+        .wo-tag.QUOTATION, .wo-tag.QUO-APP { background: #FF950020; color: #b56a00; }
+        .wo-count { font-size: 11px; font-weight: 700; color: #8e8e93; }
         .sel-chip { display: inline-block; padding: 4px 10px; border-radius: 12px; background: #e5e5ea; margin: 3px; font-size: 10px; cursor: pointer; font-weight: 600; }
         .sel-chip.active { background: var(--ios-blue); color: white; }
         .selector-warning { font-size: 10px; color: var(--ios-red); font-weight: 700; margin-bottom: 8px; line-height: 1.4; }
@@ -740,6 +750,7 @@
         .panel-scroll { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
         .panel-scroll .health-grid { flex: none; overflow: visible !important; }
         .panel-scroll #selectedSectionContainer { flex: none; overflow: visible; }
+        .panel-scroll #indentWoContainer { flex: none; overflow: visible; }
     </style>
 
     <link rel="stylesheet" href="sidebar.css">
@@ -855,6 +866,14 @@
                                     
                                 </div>
                                 <div id="selectedSectionContainer"></div>
+                            </div>
+
+                            <div style="display: flex; flex-direction: column; overflow: hidden;">
+                                <div style="display:flex; justify-content:space-between; align-items:center; flex-shrink: 0; margin-bottom: 8px;">
+                                    <h3 style="margin:0; font-size: 16px;">Work IDs</h3>
+                                    <span class="wo-count" id="indentWoCount"></span>
+                                </div>
+                                <div id="indentWoContainer"></div>
                             </div>
                         </div>
 
@@ -1162,7 +1181,7 @@
 
     async function getAnalysisData(indent) {
         const res = await fetch(
-            `${API_URL}/rest/v1/work_orders?indent_id=eq.${indent.id}&status=not.in.(CANCEL,REJ,EXEC-REJ,HOS-REJ,HOD-REJ,QUO-REJ)&select=id,work_id,status,section_category,amount_spent,qpb_date,blueform_created_at,created_at`,
+            `${API_URL}/rest/v1/work_orders?indent_id=eq.${indent.id}&status=not.in.(CANCEL,REJ,EXEC-REJ,HOS-REJ,HOD-REJ,QUO-REJ)&select=id,work_id,status,description,section_category,amount_spent,qpb_date,blueform_created_at,created_at`,
             { headers }
         );
         if (!res.ok) throw new Error(`WO HTTP ${res.status}`);
@@ -1225,8 +1244,42 @@
         }
     }
 
+    function escHtml(v) {
+        return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
+    function renderIndentWorkIds() {
+        const box = document.getElementById('indentWoContainer');
+        const countEl = document.getElementById('indentWoCount');
+        if (!box) return;
+
+        const rows = (currentWO || []).slice().sort((a, b) =>
+            String(a.work_id || '').localeCompare(String(b.work_id || ''), undefined, { numeric: true }));
+
+        if (countEl) countEl.innerText = rows.length ? `${rows.length} ID` : '';
+
+        if (!rows.length) {
+            box.innerHTML = '<div style="font-size:12px; color:#8e8e93; font-style:italic;">Tiada Work ID dalam indent ini.</div>';
+            return;
+        }
+
+        box.innerHTML = rows.map(w => {
+            const tagCls = String(w.status || '').trim().toUpperCase().replace(/[^A-Z0-9-]+/g, '-');
+            return `
+                <div class="wo-row">
+                    <div class="wo-row-top">
+                        <span class="wo-id">${escHtml(w.work_id)}</span>
+                        <span class="wo-tag ${tagCls}">${escHtml(w.status)}</span>
+                    </div>
+                    ${w.description ? `<div class="wo-desc">${escHtml(w.description)}</div>` : ''}
+                    <div class="wo-amt">${formatRM(w.amount_spent)}</div>
+                </div>`;
+        }).join('');
+    }
+
     async function renderUI() {
         if (!currentContract) return;
+        renderIndentWorkIds();
 
         try {
             updateAdminUI();
