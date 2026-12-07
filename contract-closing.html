@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://me-connect-api.mech-elec-ranhill.workers.dev https://uploader.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:;">
 <title>Contract Closing System</title>
 <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 
@@ -193,12 +193,22 @@ body[data-has="0"] .case{display:none !important}
   .panel{padding:16px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+
+/* ---- PDF upload (CPC / CMGD / SFA) ---- */
+.upl{margin-top:16px}
+.upl label{display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--muted)}
+.upl label i{color:var(--blue);margin-right:4px}
+.upl input[type=file]{width:100%;padding:10px 12px;border:1.5px dashed #cbd5e1;border-radius:12px;background:#f8fafc;font:inherit;font-size:13px}
+.upl .upl-st{margin-top:6px;font-size:12px;font-weight:700}
+.upl-hide{display:none}
+.doc-link{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-weight:700;color:inherit;text-decoration:underline}
 </style>
 
 <link rel="stylesheet" href="sidebar.css">
 <script src="api-auth.js"></script>
 <script src="session.js"></script>
 <script src="sidebar.js" defer></script>
+<script src="uploader.js"></script>
 </head>
 
 <body data-has="0">
@@ -256,6 +266,13 @@ body[data-has="0"] .case{display:none !important}
         <label class="check"><input type="checkbox" id="c3"> LPK</label>
       </div>
 
+      <div class="upl upl-hide" id="cpcUpl">
+        <label for="cpcFile"><i class="fa fa-file-pdf"></i> CPC Document (PDF, max 25 MB) <span style="color:#ff3b30">*</span></label>
+        <input type="file" id="cpcFile" accept="application/pdf,.pdf">
+        <input type="hidden" id="cpcPdfUrl">
+        <div class="upl-st" id="cpcUplSt" style="display:none"></div>
+      </div>
+
       <button id="btnCPC" class="btn primary" onclick="saveCPC()">Submit CPC</button>
     </div>
 
@@ -273,6 +290,13 @@ body[data-has="0"] .case{display:none !important}
         <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Remarks (optional)"></textarea></div>
       </div>
 
+      <div class="upl upl-hide" id="cmgdUpl">
+        <label for="cmgdFile"><i class="fa fa-file-pdf"></i> CMGD Document (PDF, max 25 MB) <span style="color:#ff3b30">*</span></label>
+        <input type="file" id="cmgdFile" accept="application/pdf,.pdf">
+        <input type="hidden" id="cmgdPdfUrl">
+        <div class="upl-st" id="cmgdUplSt" style="display:none"></div>
+      </div>
+
       <button id="btnCMGD" class="btn primary" onclick="saveCMGD()">Submit CMGD</button>
     </div>
 
@@ -288,6 +312,13 @@ body[data-has="0"] .case{display:none !important}
           <div class="field"><label for="pg">PG Release</label><div class="rm"><span>RM</span><input type="number" id="pg" step="any"></div></div>
         </div>
         <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Remarks (optional)"></textarea></div>
+      </div>
+
+      <div class="upl upl-hide" id="sfaUpl">
+        <label for="sfaFile"><i class="fa fa-file-pdf"></i> SFA Document (PDF, max 25 MB) <span style="color:#ff3b30">*</span></label>
+        <input type="file" id="sfaFile" accept="application/pdf,.pdf">
+        <input type="hidden" id="sfaPdfUrl">
+        <div class="upl-st" id="sfaUplSt" style="display:none"></div>
       </div>
 
       <button id="btnSFA" class="btn green" onclick="saveSFA()">CLOSE CONTRACT</button>
@@ -325,6 +356,71 @@ function formatOptionLabel(code, name, maxLen = 68){
 
 function isCpcDone(){
     return !!currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED";
+}
+
+/* ===== PDF upload helpers (CPC / CMGD / SFA) ===== */
+const DOC_MAX_BYTES = 25 * 1024 * 1024;
+const DOC_KEYS = {
+    cpc:  { col: "cpc_pdf_url",  label: "CPC",  btn: "btnCPC"  },
+    cmgd: { col: "cmgd_pdf_url", label: "CMGD", btn: "btnCMGD" },
+    sfa:  { col: "sfa_pdf_url",  label: "SFA",  btn: "btnSFA"  }
+};
+
+/* uploader.js memanggil showAppToast(); halaman ini tiada toast, jadi guna alert. */
+function showAppToast(message){ alert(message); }
+
+function safeDocUrl(url){
+    return /^https:\/\//i.test(String(url || "")) ? String(url) : "";
+}
+
+function docLinkHtml(url, label){
+    const u = safeDocUrl(url);
+    if (!u) return "";
+    const a = document.createElement("a");
+    a.href = u; a.target = "_blank"; a.rel = "noopener";
+    a.className = "doc-link";
+    a.innerHTML = '<i class="fa fa-file-pdf"></i> View ' + label + " document";
+    return "<br>" + a.outerHTML;
+}
+
+/* Nama fail: huruf/nombor/-/_ sahaja supaya lulus FILENAME_PATTERN di worker */
+function docWorkId(kind){
+    const code = String((contract && contract.contract_code) || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return `${DOC_KEYS[kind].label}-${code || contract.id}`;
+}
+
+/* Papar medan upload hanya bila butang submit tab itu kelihatan */
+function syncUploadFields(){
+    Object.keys(DOC_KEYS).forEach(k => {
+        const box = getEl(k + "Upl");
+        const btn = getEl(DOC_KEYS[k].btn);
+        if (box && btn) box.classList.toggle("upl-hide", btn.style.display === "none" || !contract);
+    });
+}
+
+function resetUploadFields(){
+    Object.keys(DOC_KEYS).forEach(k => {
+        getEl(k + "File").value = "";
+        getEl(k + "PdfUrl").value = "";
+        const st = getEl(k + "UplSt");
+        st.style.display = "none"; st.innerHTML = "";
+    });
+}
+
+/* Semak fail, muat naik ke R2, pulangkan URL (atau null jika gagal) */
+async function uploadDoc(kind){
+    const k = DOC_KEYS[kind];
+    const input = getEl(kind + "File");
+    const file = input.files && input.files[0];
+    if (!file) { alert(`Please select the ${k.label} PDF document.`); return null; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { alert("Only PDF files are allowed."); return null; }
+    if (file.size > DOC_MAX_BYTES) { alert("File is too large (maximum 25 MB)."); return null; }
+
+    getEl(kind + "PdfUrl").value = "";
+    await uploadQuotationToR2(kind + "File", docWorkId(kind), "", kind + "UplSt", kind + "PdfUrl");
+    const url = safeDocUrl(getEl(kind + "PdfUrl").value);
+    if (!url) { alert(`Upload of ${k.label} document failed. Nothing was saved.`); return null; }
+    return url;
 }
 
 async function apiFetch(url, options = {}){
@@ -455,6 +551,8 @@ function resetClosingForm(){
     getEl("btnCPC").style.display = "none";
     getEl("btnCMGD").style.display = "none";
     getEl("btnSFA").style.display = "none";
+    resetUploadFields();
+    syncUploadFields();
 }
 
 async function loadData(){
@@ -497,7 +595,7 @@ async function loadData(){
         const cpcDone = isCpcDone();
 
         if (currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED") {
-            getEl("contractEnd").innerHTML = "✅ CPC COMPLETED";
+            getEl("contractEnd").innerHTML = "✅ CPC COMPLETED" + docLinkHtml(currentClosing.cpc_pdf_url, "CPC");
             getEl("btnCPC").style.display = "none";
         } else if (cpcEligible) {
             getEl("contractEnd").innerHTML =
@@ -510,7 +608,7 @@ async function loadData(){
 
         if (currentClosing && currentClosing.cmgd_date) {
             getEl("cmgdStatus").innerHTML =
-                "✅ CMGD COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.cmgd_date))}</small>`;
+                "✅ CMGD COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.cmgd_date))}</small>` + docLinkHtml(currentClosing.cmgd_pdf_url, "CMGD");
             getEl("cmgd").value = String(currentClosing.cmgd_date).substring(0, 10);
             if (currentClosing.defect_status) getEl("defect").value = currentClosing.defect_status;
             if (currentClosing.cmgd_remarks) getEl("cmgdRemark").value = currentClosing.cmgd_remarks;
@@ -531,7 +629,7 @@ async function loadData(){
 
         if (currentClosing && currentClosing.sfa_date) {
             getEl("sfaStatus").innerHTML =
-                "✅ SFA COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.sfa_date))}</small>`;
+                "✅ SFA COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.sfa_date))}</small>` + docLinkHtml(currentClosing.sfa_pdf_url, "SFA");
             getEl("sfa").value = String(currentClosing.sfa_date).substring(0, 10);
             if (currentClosing.final_account != null) getEl("final").value = currentClosing.final_account;
             if (currentClosing.retention_release != null) getEl("retention").value = currentClosing.retention_release;
@@ -551,6 +649,7 @@ async function loadData(){
             getEl("sfaStatus").innerHTML = "⏳ Available after: " + formatDate(sfaDate);
             getEl("btnSFA").style.display = "none";
         }
+        syncUploadFields();
     } catch (error) {
         console.error("Error loading contract data:", error);
         alert("Failed to load contract data.\n\n" + error.message);
@@ -569,12 +668,17 @@ async function saveCPC(){
         return;
     }
 
+    if (!getEl("cpcFile").files.length) { alert("Please upload the CPC document (PDF)."); return; }
+
     const button = getEl("btnCPC");
     button.disabled = true;
-    button.innerText = "Saving...";
+    button.innerText = "Uploading...";
 
     try {
-        await upsertClosing({ cpc_status: "COMPLETED" });
+        const pdfUrl = await uploadDoc("cpc");
+        if (!pdfUrl) return;
+        button.innerText = "Saving...";
+        await upsertClosing({ cpc_status: "COMPLETED", cpc_pdf_url: pdfUrl });
         alert("CPC saved successfully.");
         await loadData();
     } catch (error) {
@@ -606,12 +710,18 @@ async function saveCMGD(){
         return;
     }
 
+    if (!getEl("cmgdFile").files.length) { alert("Please upload the CMGD document (PDF)."); return; }
+
     const button = getEl("btnCMGD");
     button.disabled = true;
-    button.innerText = "Saving...";
+    button.innerText = "Uploading...";
 
     try {
+        const pdfUrl = await uploadDoc("cmgd");
+        if (!pdfUrl) return;
+        button.innerText = "Saving...";
         await upsertClosing({
+            cmgd_pdf_url: pdfUrl,
             cmgd_date: cmgdDateValue,
             defect_status: getEl("defect").value,
             cmgd_remarks: getEl("cmgdRemark").value
@@ -646,16 +756,21 @@ async function saveSFA(){
         alert("SFA Date cannot be earlier than " + formatDate(eligibleDate));
         return;
     }
+    if (!getEl("sfaFile").files.length) { alert("Please upload the SFA document (PDF)."); return; }
     if (!confirm("Are you sure you want to CLOSE this contract?")) return;
 
     const button = getEl("btnSFA");
     button.disabled = true;
-    button.innerText = "Closing...";
+    button.innerText = "Uploading...";
 
     const numOrNull = id => getEl(id).value === "" ? null : Number(getEl(id).value);
 
     try {
+        const pdfUrl = await uploadDoc("sfa");
+        if (!pdfUrl) return;
+        button.innerText = "Closing...";
         await upsertClosing({
+            sfa_pdf_url: pdfUrl,
             sfa_date: sfaDateValue,
             final_account: numOrNull("final"),
             retention_release: numOrNull("retention"),
