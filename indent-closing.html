@@ -141,7 +141,7 @@ textarea{min-height:88px;resize:vertical}
   padding:14px 16px;border-radius:14px;border-left:4px solid #cbd5e1;background:var(--soft);
   color:#334155;font-weight:700;font-size:14px;line-height:1.5;
 }
-.status:empty::before{content:"Tiada status untuk dipaparkan";font-weight:500;color:#94a3b8}
+.status:empty::before{content:"No status to display";font-weight:500;color:#94a3b8}
 .status small{display:block;margin-top:2px;font-weight:500;opacity:.85}
 .status[data-state=done]{background:#ecfdf3;border-color:var(--green);color:#15803d}
 .status[data-state=eligible]{background:#eff6ff;border-color:var(--blue);color:#0a64d6}
@@ -218,8 +218,8 @@ body[data-has="0"] .case{display:none !important}
   <div class="title">
     <div class="ico"><i class="fa fa-file-invoice"></i></div>
     <div>
-      <h2>Closing Indent</h2>
-      <p>CPC selepas indent tamat, CMGD +6 bulan, SFA +18 bulan</p>
+      <h2>Indent Closing</h2>
+      <p>CPC after indent end, CMGD +6 months, SFA +18 months</p>
     </div>
   </div>
 
@@ -236,7 +236,7 @@ body[data-has="0"] .case{display:none !important}
     </div>
   </div>
 
-  <div class="empty"><i class="fa fa-hand-pointer"></i><p>Pilih unit dan indent untuk mula proses closing.</p></div>
+  <div class="empty"><i class="fa fa-hand-pointer"></i><p>Select a unit and indent to begin the closing process.</p></div>
 
   <div class="case">
     <div class="stepper">
@@ -270,7 +270,7 @@ body[data-has="0"] .case{display:none !important}
             <select id="defect"><option>Completed</option><option>Pending</option></select>
           </div>
         </div>
-        <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Catatan (jika ada)"></textarea></div>
+        <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Remarks (optional)"></textarea></div>
       </div>
 
       <button id="btnCMGD" class="btn primary" onclick="saveCMGD()">Submit CMGD</button>
@@ -287,7 +287,7 @@ body[data-has="0"] .case{display:none !important}
           <div class="field"><label for="retention">Retention</label><div class="rm"><span>RM</span><input type="number" id="retention" step="any"></div></div>
           <div class="field"><label for="pg">PG Release</label><div class="rm"><span>RM</span><input type="number" id="pg" step="any"></div></div>
         </div>
-        <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Catatan (jika ada)"></textarea></div>
+        <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Remarks (optional)"></textarea></div>
       </div>
 
       <button id="btnSFA" class="btn green" onclick="saveSFA()">CLOSE INDENT</button>
@@ -370,7 +370,7 @@ async function loadUnits(){
         const response = await apiFetch(`${API_URL}/rest/v1/units?select=id,unit_name`);
         const data = await response.json();
         const unitSelect = getEl("unit");
-        unitSelect.innerHTML = '<option value="">— Pilih Unit —</option>';
+        unitSelect.innerHTML = '<option value="">— Select Unit —</option>';
         if (!Array.isArray(data)) throw new Error("Invalid units response");
 
         data.forEach(unit => {
@@ -387,19 +387,19 @@ async function loadUnits(){
         }
     } catch (error) {
         console.error("Error loading units:", error);
-        alert("Gagal mendapatkan Unit.\n\n" + error.message);
+        alert("Failed to load units.\n\n" + error.message);
     }
 }
 
 async function loadIndents(){
     const unitId = getEl("unit").value;
     const indentSelect = getEl("indent");
-    indentSelect.innerHTML = '<option value="">Memuatkan senarai indent...</option>';
+    indentSelect.innerHTML = '<option value="">Loading indents...</option>';
     indentSelect.title = "";
     resetClosingForm();
 
     if (!unitId) {
-        indentSelect.innerHTML = '<option value="">— Pilih Indent —</option>';
+        indentSelect.innerHTML = '<option value="">— Select Indent —</option>';
         return;
     }
 
@@ -411,8 +411,9 @@ async function loadIndents(){
             `&order=indent_start.asc`
         );
         const data = await response.json();
-        indentSelect.innerHTML = `<option value="">${data.length ? `— Pilih Indent (${data.length} tersedia) —` : "Tiada indent untuk unit ini"}</option>`;
         if (!Array.isArray(data)) throw new Error("Invalid indent response");
+
+        indentSelect.innerHTML = `<option value="">${data.length ? `— Select Indent (${data.length} available) —` : "No indents available for this unit"}</option>`;
 
         data.forEach(item => {
             const option = document.createElement("option");
@@ -425,8 +426,8 @@ async function loadIndents(){
         });
     } catch (error) {
         console.error("Error loading indents:", error);
-        indentSelect.innerHTML = '<option value="">Gagal memuatkan indent</option>';
-        alert("Gagal mendapatkan Indent.\n\n" + error.message);
+        indentSelect.innerHTML = '<option value="">Unable to load indents</option>';
+        alert("Failed to load indents.\n\n" + error.message);
     }
 }
 
@@ -471,7 +472,7 @@ async function loadData(){
             `${API_URL}/rest/v1/indents?id=eq.${encodeURIComponent(indentId)}&select=*`
         );
         const indentRows = await indentResponse.json();
-        if (!Array.isArray(indentRows) || !indentRows.length) throw new Error("Indent tidak dijumpai.");
+        if (!Array.isArray(indentRows) || !indentRows.length) throw new Error("Indent not found.");
         indent = indentRows[0];
 
         try {
@@ -487,7 +488,7 @@ async function loadData(){
 
         const indentEnd = indent.indent_end ? new Date(indent.indent_end) : null;
         if (!indentEnd || isNaN(indentEnd.getTime())) {
-            const msg = "⚠ Tarikh tamat indent belum ditetapkan<br><small>Isi Indent End di borang indent dahulu</small>";
+            const msg = "⚠ Indent end date has not been set<br><small>Please fill in Indent End in the indent form first</small>";
             getEl("indentEnd").innerHTML = msg;
             getEl("cmgdStatus").innerHTML = msg;
             getEl("sfaStatus").innerHTML = msg;
@@ -499,7 +500,7 @@ async function loadData(){
         const cpcEligible = today >= indentEnd;
         const cmgdDate = addMonthsSafe(indentEnd, 6);
         const cmgdEligible = today >= cmgdDate;
-        const sfaDate = addMonthsSafe(contractEnd = indentEnd, 18);
+        const sfaDate = addMonthsSafe(indentEnd, 18);
         const sfaEligible = today >= sfaDate;
         const cpcDone = isCpcDone();
 
@@ -524,7 +525,7 @@ async function loadData(){
             getEl("btnCMGD").style.display = "none";
         } else if (!cpcDone) {
             getEl("cmgdStatus").innerHTML =
-                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>CMGD hanya boleh dibuat selepas CPC selesai</small>";
+                "🔒 CPC must be completed first<br>" + "<small>CMGD can only be submitted after CPC is completed</small>";
             getEl("btnCMGD").style.display = "none";
         } else if (cmgdEligible) {
             getEl("cmgdStatus").innerHTML =
@@ -547,7 +548,7 @@ async function loadData(){
             getEl("btnSFA").style.display = "none";
         } else if (!cpcDone) {
             getEl("sfaStatus").innerHTML =
-                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>SFA hanya boleh dibuat selepas CPC selesai</small>";
+                "🔒 CPC must be completed first<br>" + "<small>SFA can only be submitted after CPC is completed</small>";
             getEl("btnSFA").style.display = "none";
         } else if (sfaEligible) {
             getEl("sfaStatus").innerHTML =
@@ -560,19 +561,19 @@ async function loadData(){
         }
     } catch (error) {
         console.error("Error loading indent data:", error);
-        alert("Gagal mendapatkan data indent.\n\n" + error.message);
+        alert("Failed to load indent data.\n\n" + error.message);
     }
 }
 
 async function saveCPC(){
-    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+    if (!indent) { alert("Please select an indent first."); return; }
 
     if (!getEl("c1").checked || !getEl("c2").checked || !getEl("c3").checked) {
-        alert("Sila lengkapkan semua CPC checklist.");
+        alert("Please complete all items in the CPC checklist.");
         return;
     }
     if (new Date() < new Date(indent.indent_end)) {
-        alert("Indent masih belum tamat. CPC belum boleh dibuat.");
+        alert("The indent has not ended yet. CPC cannot be submitted.");
         return;
     }
 
@@ -586,7 +587,7 @@ async function saveCPC(){
         await loadData();
     } catch (error) {
         console.error("Error saving CPC:", error);
-        alert("Gagal save CPC.\n\n" + error.message);
+        alert("Failed to save CPC.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "Submit CPC";
@@ -594,22 +595,22 @@ async function saveCPC(){
 }
 
 async function saveCMGD(){
-    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+    if (!indent) { alert("Please select an indent first."); return; }
 
-    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum CMGD."); return; }
+    if (!isCpcDone()) { alert("CPC must be completed before submitting CMGD."); return; }
 
     const cmgdDateValue = getEl("cmgd").value;
-    if (!cmgdDateValue) { alert("Sila masukkan CMGD Date."); return; }
+    if (!cmgdDateValue) { alert("Please enter the CMGD Date."); return; }
 
     const eligibleDate = addMonthsSafe(new Date(indent.indent_end), 6);
     const selectedDate = new Date(cmgdDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("CMGD belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        alert("Not yet eligible for CMGD.\n\nAvailable after: " + formatDate(eligibleDate));
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("CMGD Date tidak boleh sebelum " + formatDate(eligibleDate));
+        alert("CMGD Date cannot be earlier than " + formatDate(eligibleDate));
         return;
     }
 
@@ -627,7 +628,7 @@ async function saveCMGD(){
         await loadData();
     } catch (error) {
         console.error("Error saving CMGD:", error);
-        alert("Gagal save CMGD.\n\n" + error.message);
+        alert("Failed to save CMGD.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "Submit CMGD";
@@ -635,25 +636,25 @@ async function saveCMGD(){
 }
 
 async function saveSFA(){
-    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+    if (!indent) { alert("Please select an indent first."); return; }
 
-    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum SFA."); return; }
+    if (!isCpcDone()) { alert("CPC must be completed before submitting SFA."); return; }
 
     const sfaDateValue = getEl("sfa").value;
-    if (!sfaDateValue) { alert("Sila masukkan SFA Date."); return; }
+    if (!sfaDateValue) { alert("Please enter the SFA Date."); return; }
 
     const eligibleDate = addMonthsSafe(new Date(indent.indent_end), 18);
     const selectedDate = new Date(sfaDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("SFA belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        alert("Not yet eligible for SFA.\n\nAvailable after: " + formatDate(eligibleDate));
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("SFA Date tidak boleh sebelum " + formatDate(eligibleDate));
+        alert("SFA Date cannot be earlier than " + formatDate(eligibleDate));
         return;
     }
-    if (!confirm("Adakah anda pasti mahu CLOSE INDENT ini?")) return;
+    if (!confirm("Are you sure you want to CLOSE this indent?")) return;
 
     const button = getEl("btnSFA");
     button.disabled = true;
@@ -670,11 +671,11 @@ async function saveSFA(){
             sfa_remarks: getEl("sfaRemark").value,
             status: "CLOSED"
         });
-        alert("Indent Closed Successfully.");
+        alert("Indent closed successfully.");
         await loadData();
     } catch (error) {
         console.error("Error closing indent:", error);
-        alert("Gagal close indent.\n\n" + error.message);
+        alert("Failed to close indent.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "CLOSE INDENT";
@@ -685,7 +686,7 @@ document.addEventListener("DOMContentLoaded", () => { loadUnits(); });
 
 (function(){
     const map = [["indentEnd","cpc"], ["cmgdStatus","cmgd"], ["sfaStatus","sfa"]];
-    const label = { done:"Selesai", eligible:"Layak", waiting:"Menunggu", idle:"-" };
+    const label = { done:"Completed", eligible:"Eligible", waiting:"Waiting", idle:"-" };
 
     function stateOf(text){
         text = (text || "").trim();
