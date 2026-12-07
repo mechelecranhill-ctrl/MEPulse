@@ -220,9 +220,19 @@ animation:fadeInRight .45s ease forwards;
 }
 
 .status-badge {
+    /* same-size box for every count, number centred (1-9 and 10+ line up) */
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 46px;
+    height: 28px;
     font-size: 13px;
     font-weight: 600;
-    padding: 4px 10px;
+    line-height: 1;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    padding: 0 8px;
     border-radius: 8px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -2065,15 +2075,13 @@ function update() {
     cardTitle.innerText = isMobile ? item.title : "Contract Overview";
 
     if (isMobile) {
-        // 2-line titles: lift them so their last line sits where a 1-line title sits
+        // centre the title vertically inside a fixed 2-line box (1 line sits in the middle, 2 lines fill it)
         cardTitle.style.setProperty("--title-lift", "0px");
         const rng = document.createRange();
         rng.selectNodeContents(cardTitle);
-        const lines = new Set([...rng.getClientRects()].map(r => Math.round(r.top))).size;
-        if (lines > 1) {
-            const lineH = cardTitle.offsetHeight / lines;
-            cardTitle.style.setProperty("--title-lift", ((lines - 1) * lineH) + "px");
-        }
+        const lines = Math.max(1, new Set([...rng.getClientRects()].map(r => Math.round(r.top))).size);
+        const lineH = cardTitle.offsetHeight / lines;
+        cardTitle.style.setProperty("--title-lift", (lines * lineH / 2) + "px");
     }
 
     currentLists = { ongoing: [], renewal: [], cpc: [], risk: [] };
