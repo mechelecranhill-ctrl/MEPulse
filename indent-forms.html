@@ -716,12 +716,11 @@ async function lookupExistingWorkId(rawQ) {
       return `already in indent <b>${ind ? esc(ind.contract_code || ind.indent_code) : '(other)'}</b>`;
     }
     if (['QUOTATION', 'QUO-REJ'].includes(w.status)) return 'quotation not approved yet';
-    if (['INDENT', 'INDENT APPROVED'].includes(w.status)) return 'already at indent stage';
     return 'cannot be added';
   };
 
   const exact = rows.filter(w => exactIds.includes(w.work_id));
-  const locked = exact.some(w => w.indent_id || !['QUOTATION', 'QUO-REJ'].includes(w.status));
+  const locked = exact.some(w => w.indent_id || !['QUOTATION', 'QUO-REJ', 'INDENT', 'INDENT APPROVED'].includes(w.status));
   const canRegister = !!m && !locked;
 
   const list = rows.length ? `<div style="text-align:left;margin-bottom:${canRegister ? 12 : 0}px">
@@ -1675,7 +1674,7 @@ async function tqDoSubmit(e) {
 
   try {
     const ex = await api(`work_orders?work_id=eq.${encodeURIComponent(primaryWorkId)}&select=status,indent_id`) || [];
-    const locked = ex.find(r => r.indent_id || !['QUOTATION', 'QUO-APP', 'QUO-REJ', 'EXEC-REJ', 'HOS-REJ', 'HOD-REJ'].includes(r.status));
+    const locked = ex.find(r => r.indent_id || !['QUOTATION', 'QUO-APP', 'QUO-REJ', 'EXEC-REJ', 'HOS-REJ', 'HOD-REJ', 'INDENT', 'INDENT APPROVED'].includes(r.status));
     if (locked) {
       showToast(`Work ID ${primaryWorkId} already exists${locked.indent_id ? ' in an indent' : ' with status ' + locked.status} and cannot be re-registered.`, 'error', 5500);
       return;
