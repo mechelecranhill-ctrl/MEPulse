@@ -1279,38 +1279,58 @@ opacity:0 !important;
         max-width: none;
     }
 
-    /* idle state: iOS-style ring meters, anchored at a fixed spot so every section aligns the same */
-    .idle-stats { display: block; --ring: 64px; position: absolute; left: 0; right: 0; top: calc(30dvh - 64px - var(--ring)); height: var(--ring); }
+    /* idle state: iOS-battery-widget style gauges (open arc, icon inside, value below) in a glass pill.
+       Anchored at a fixed spot so every section aligns the same. */
+    .idle-stats {
+        display: block; position: absolute; left: 0; right: 0;
+        --ring: 64px;
+        --ring-h: calc(var(--ring) * .906);
+        --pill-h: calc(var(--ring-h) + 18px);
+        top: calc(30dvh - 58px - var(--pill-h));
+        height: var(--pill-h);
+    }
     .idle-stats-inner {
+        box-sizing: border-box; height: 100%;
         display: flex; justify-content: space-evenly; align-items: center;
-        height: 100%;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,.12));
+        border: 1px solid rgba(255,255,255,.28);
+        box-shadow: 0 8px 24px rgba(0,30,70,.22), inset 0 1px 0 rgba(255,255,255,.35);
+        -webkit-backdrop-filter: blur(14px) saturate(140%);
+        backdrop-filter: blur(14px) saturate(140%);
         transition: opacity .25s ease;
         pointer-events: none;
     }
     .status-badge { transition: opacity .2s ease; }
     .idle-ring {
-        position: relative;
-        width: var(--ring); height: var(--ring);
-        flex: none;
+        position: relative; flex: none;
+        width: var(--ring); height: var(--ring-h);
     }
-    .idle-ring svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); overflow: visible; }
-    .idle-ring .ring-track { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 6.5; }
+    .idle-ring svg { width: 100%; height: 100%; display: block; overflow: visible; }
+    .idle-ring .ring-track { fill: none; stroke: rgba(255,255,255,.26); stroke-width: 6.5; stroke-linecap: round; }
     .idle-ring .ring-fill {
         fill: none; stroke: var(--c); stroke-width: 6.5; stroke-linecap: round;
         filter: drop-shadow(0 0 3px var(--c));
         transition: stroke-dasharray .9s cubic-bezier(.22,1,.36,1);
     }
+    .idle-ring .ring-ico {
+        position: absolute; left: 50%; top: calc(var(--ring) * .5);
+        transform: translate(-50%, -50%);
+        font-size: calc(var(--ring) * .27); line-height: 1;
+        color: #fff; opacity: .95;
+        text-shadow: 0 1px 4px rgba(0,30,70,.3);
+    }
     .idle-ring .ring-num {
-        position: absolute; inset: 0;
-        display: flex; align-items: center; justify-content: center;
-        color: #fff; font-size: 20px; font-weight: 700; line-height: 1;
-        letter-spacing: -.3px;
-        font-variant-numeric: tabular-nums;
+        position: absolute; left: 0; right: 0; bottom: 0;
+        text-align: center; color: #fff;
+        font-size: calc(var(--ring) * .25); font-weight: 700; line-height: 1;
+        letter-spacing: -.2px; font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 4px rgba(0,30,70,.3);
     }
     .info-card.show-mobile .idle-stats-inner { opacity: 0; transition-delay: 0s; }
     @media (max-height: 700px) {
-        .idle-stats { --ring: 48px; }
-        .idle-ring .ring-num { font-size: 15px; }
+        .idle-stats { --ring: 52px; top: calc(30dvh - 54px - var(--pill-h)); }
         .info-card:not(.show-mobile) #cardTitle { font-size: 18px; }
     }
 
@@ -1917,7 +1937,6 @@ function createWheel(){
     render();
 }
 
-const RING_C = 2 * Math.PI * 25;
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let flyItems = [];
 
@@ -1949,16 +1968,17 @@ function flyRings(dir, targetTop){
         shift = idleTop - cardTop;
     }
 
-    const size = rings[0].offsetWidth || 64;
+    const rw = rings[0].offsetWidth || 64;
+    const rh = rings[0].offsetHeight || 58;
     const centre = (r, dy) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 + dy });
-    const tf = (c, sc) => `translate(${c.x - size / 2}px, ${c.y - size / 2}px) scale(${sc})`;
+    const tf = (c, sc) => `translate(${c.x - rw / 2}px, ${c.y - rh / 2}px) scale(${sc})`;
     const ease = "cubic-bezier(.22,1,.36,1)";
 
     rings.forEach((ring, i) => {
         const badge = badges[i];
         const rr = ring.getBoundingClientRect();
         const br = badge.getBoundingClientRect();
-        const badgeScale = Math.min(1, (br.height * 1.1) / size);
+        const badgeScale = Math.min(1, (br.height * 1.1) / rh);
 
         const ringPos  = centre(rr, dir === "close" ? shift : 0);
         const badgePos = centre(br, dir === "open"  ? shift : 0);
@@ -1966,11 +1986,11 @@ function flyRings(dir, targetTop){
         const B = dir === "open" ? { c: badgePos, s: badgeScale } : { c: ringPos,  s: 1 };
 
         const clone = ring.cloneNode(true);
-        clone.style.cssText += `;position:fixed;left:0;top:0;width:${size}px;height:${size}px;z-index:10001;pointer-events:none;will-change:transform,opacity;`;
+        clone.style.cssText += `;position:fixed;left:0;top:0;width:${rw}px;height:${rh}px;--ring:${rw}px;z-index:10001;pointer-events:none;will-change:transform,opacity;`;
         const fill = clone.querySelector(".ring-fill");
         if (fill) {
             fill.style.transition = "none";
-            fill.setAttribute("stroke-dasharray", `${(parseFloat(fill.dataset.p) || 0) * RING_C} ${RING_C}`);
+            fill.setAttribute("stroke-dasharray", `${(parseFloat(fill.dataset.p) || 0) * 100} 100`);
         }
         document.body.appendChild(clone);
 
@@ -2081,28 +2101,32 @@ function update() {
 
     if (isMobile) {
         const idleRows = [
-            { key: "ongoing", label: "Ongoing Contracts",          color: "#4ade80", n: currentLists.ongoing.length },
-            { key: "renewal", label: "Contract Renewals",          color: "#fde047", n: currentLists.renewal.length },
-            { key: "cpc", label: "Available for Closing",      color: "#c084fc", n: currentLists.cpc.length },
-            { key: "risk", label: "Financial Deficit Risk",     color: "#ff6b6b", n: currentLists.risk.length }
+            { key: "ongoing", label: "Ongoing Contracts",      color: "#4ade80", icon: "fa-file-contract",        n: currentLists.ongoing.length },
+            { key: "renewal", label: "Contract Renewals",      color: "#fde047", icon: "fa-rotate",               n: currentLists.renewal.length },
+            { key: "cpc",     label: "Available for Closing",  color: "#c084fc", icon: "fa-flag-checkered",       n: currentLists.cpc.length },
+            { key: "risk",    label: "Financial Deficit Risk", color: "#ff6b6b", icon: "fa-triangle-exclamation", n: currentLists.risk.length }
         ];
         const ongoingN = currentLists.ongoing.length;
-        const C = 2 * Math.PI * 25;
+        const ARC = "M14.32 49.68 A25 25 0 1 1 49.68 49.68";   // 270deg open-bottom arc
         const ringP = (key, n) => key === "ongoing" ? 1 : (ongoingN ? Math.min(1, n / ongoingN) : (n ? 1 : 0));
         idleStats.innerHTML = `<div class="idle-stats-inner">${
-            idleRows.map(r => `
+            idleRows.map(r => {
+                const p = ringP(r.key, r.n);
+                return `
                 <div class="idle-ring" style="--c:${r.color}" title="${r.label}" aria-label="${r.label}: ${r.n}">
-                    <svg viewBox="0 0 64 64" aria-hidden="true">
-                        <circle class="ring-track" cx="32" cy="32" r="25"></circle>
-                        <circle class="ring-fill" cx="32" cy="32" r="25" data-p="${ringP(r.key, r.n)}" stroke-dasharray="0 ${C}"></circle>
+                    <svg viewBox="0 0 64 58" aria-hidden="true">
+                        <path class="ring-track" d="${ARC}" pathLength="100"></path>
+                        ${p > 0 ? `<path class="ring-fill" d="${ARC}" pathLength="100" data-p="${p}" stroke-dasharray="0 100"></path>` : ""}
                     </svg>
+                    <i class="fa-solid ${r.icon} ring-ico" aria-hidden="true"></i>
                     <span class="ring-num">${r.n}</span>
-                </div>`).join("")
+                </div>`;
+            }).join("")
         }</div>`;
         requestAnimationFrame(() => requestAnimationFrame(() => {
             idleStats.querySelectorAll(".ring-fill").forEach(f => {
                 const p = parseFloat(f.dataset.p) || 0;
-                f.setAttribute("stroke-dasharray", `${p * C} ${C}`);
+                f.setAttribute("stroke-dasharray", `${p * 100} 100`);
             });
         }));
         cardDesc.innerHTML = `
