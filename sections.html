@@ -538,6 +538,7 @@ drop-shadow(0 0 20px rgba(56,189,248,.5));
 .page-dot.active::after{ width: 26px; opacity: 1; }
 
 .cs-page { display: none; }
+.idle-stats { display: none; }
 
 @media (max-width:768px){
     .panel { display:none; }
@@ -1262,6 +1263,27 @@ opacity:0 !important;
     #cardTitle { text-align: center; text-wrap: balance; translate: 0 30px; transition: translate .5s cubic-bezier(.22,1,.36,1); }
     .info-card.show-mobile #cardTitle { translate: 0 0; }
 
+    /* idle state: coloured count circles under the section title */
+    .idle-stats { display: block; position: relative; height: 0; }
+    .idle-stats-inner {
+        position: absolute; left: 0; right: 0; top: 28px;
+        display: flex; justify-content: center; gap: 14px;
+        transition: opacity .25s ease .15s;
+        pointer-events: none;
+    }
+    .idle-dot {
+        width: 50px; height: 50px; border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--c); color: #0b2a4a;
+        font-size: 19px; font-weight: 800; line-height: 1;
+        box-shadow: 0 4px 12px rgba(0, 30, 70, .28), inset 0 0 0 2px rgba(255,255,255,.35);
+    }
+    .info-card.show-mobile .idle-stats-inner { opacity: 0; transition-delay: 0s; }
+    @media (max-height: 700px) {
+        .idle-dot { width: 42px; height: 42px; font-size: 16px; }
+        .idle-stats-inner { gap: 12px; }
+    }
+
     #cardDesc, #openBtn { opacity: 0; pointer-events: none; }
     #cardDesc { transition: opacity .25s ease; }
     #openBtn { transition: opacity .25s ease, background 0.2s, transform 0.15s; }
@@ -1334,6 +1356,7 @@ opacity:0 !important;
 
 <div class="info-card" id="infoCard">
     <h2 id="cardTitle"></h2>
+    <div class="idle-stats" id="idleStats"></div>
     <div id="cardDesc"></div>
     <button id="openBtn">Open Dashboard</button>
 
@@ -1368,6 +1391,7 @@ const sectionList = document.getElementById("sectionList");
 const card = document.getElementById("infoCard");
 const cardTitle = document.getElementById("cardTitle");
 const cardDesc = document.getElementById("cardDesc");
+const idleStats = document.getElementById("idleStats");
 const openBtn = document.getElementById("openBtn");
 const pageIndicator = document.getElementById("pageIndicator");
 const detailPanel = document.getElementById("detailPanel");
@@ -1922,6 +1946,15 @@ function update() {
     });
 
     if (isMobile) {
+        const idleRows = [
+            { label: "Ongoing Contracts",          color: "#4ade80", n: currentLists.ongoing.length },
+            { label: "Contract Renewals",          color: "#fde047", n: currentLists.renewal.length },
+            { label: "Available for Closing",      color: "#c084fc", n: currentLists.cpc.length },
+            { label: "Financial Deficit Risk",     color: "#ff6b6b", n: currentLists.risk.length }
+        ];
+        idleStats.innerHTML = `<div class="idle-stats-inner">${
+            idleRows.map(r => `<span class="idle-dot" style="--c:${r.color}" title="${r.label}" aria-label="${r.label}: ${r.n}">${r.n}</span>`).join("")
+        }</div>`;
         cardDesc.innerHTML = `
             <div class="status-row" onclick="openDetail('ongoing')">
                 <span>Ongoing Contracts</span>
