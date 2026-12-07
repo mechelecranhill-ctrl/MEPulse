@@ -4,17 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data: https:;">
-    <title>Contract Dashboard</title>
+    <title>Indent Dashboard</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
 
     <style>
         :root { 
             --ios-blue: #007AFF; --ios-green: #34C759; --ios-orange: #FF9500; --ios-red: #FF3B30;
             --dark-bg: #1c1c1e; --card-bg: #ffffff; --glass: rgba(255,255,255,0.8);
+            --brand: #0077b6; --brand-deep: #0b3d91; --brand-light: #00b4d8;
+            --ink: #0f3d6b; --muted: #6b7a8c; --line: #e6eef7;
         }
 
         body { 
-            font-family: -apple-system, system-ui, sans-serif;   
+            font-family: Inter, -apple-system, system-ui, 'Segoe UI', sans-serif;   
             background: linear-gradient(60deg, #0b3d91 0%, #0077b6 40%, #00b4d8 100%); 
             margin: 0; 
             height: 100vh; 
@@ -325,7 +327,7 @@
         }
 
         .main-wrapper { display: flex; flex: 1; overflow: hidden; padding: 10px; gap: 15px; }
-        .contract-sidebar { width: 220px; display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
+        .contract-sidebar { width: 240px; display: flex; flex-direction: column; overflow: hidden; flex-shrink: 0; }
         #contractList { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding-right: 5px; }
         
         .c-card { background: var(--card-bg); border-radius: 12px; padding: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); cursor: pointer; border: 1px solid rgba(0,0,0,0.05); }
@@ -335,6 +337,25 @@
         .c-card.active::before { background: linear-gradient(180deg, #00b4d8, #0b3d91); }
         .c-card h4 { margin: 0; font-size: 11px; color: #1c1c1e; overflow: hidden; text-overflow: ellipsis; }
         .c-card .sub-text { font-size: 9px; color: #888; margin-top: 2px; }
+        .c-meta {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 8px;
+            font-size: 9.5px;
+            font-weight: 700;
+            letter-spacing: .5px;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .c-meta .c-dot {
+            flex-shrink: 0;
+            width: 7px; height: 7px;
+            border-radius: 50%;
+            background: var(--c, #34C759);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--c, #34C759) 22%, transparent);
+        }
+        .c-meta .c-state { color: var(--c); }
 
         .analysis-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
 
@@ -457,16 +478,20 @@
             justify-content: center;
             font-size: 11px;
             flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(0,0,0,.08);
+            transition: background .3s, transform .3s;
         }
 
         .usage-embed .u-done .u-dot {
-            background: var(--ios-green);
+            background: linear-gradient(135deg, #46d36e, #2ba84f);
             color: white;
+            box-shadow: 0 4px 10px rgba(52,199,89,.4);
         }
 
         .usage-embed .u-current .u-dot {
-            background: var(--ios-blue);
+            background: linear-gradient(135deg, var(--brand-light), var(--brand-deep));
             color: white;
+            box-shadow: 0 4px 10px rgba(0,119,182,.45);
         }
 
         .usage-embed .u-branch-group .u-step span {
@@ -484,9 +509,14 @@
         .usage-embed .u-connector {
             flex: 0 0 12px;
             height: 3px;
-            background: #e5e5ea;
+            background: #dbe6f1;
+            border-radius: 3px;
             margin: 13px 3px 0;
             align-self: flex-start;
+        }
+
+        .usage-embed .u-step.u-done + .u-connector {
+            background: #34C759;
         }
 
         .usage-embed .u-branch-group {
@@ -904,6 +934,7 @@
     let currentInterims = [];
     let selectedSections = [];
     let searchTimeout = null;
+    let activeUnitId = null;
 
     const cacheContracts = {};
     const cacheAnalysis = {};
@@ -1086,12 +1117,55 @@
         fillEl.style.width = `${pct}%`;
     }
 
+    function closingStage(cl) {
+        if (!cl) return null;
+        if (cl.sfa_date || String(cl.status || '').toUpperCase() === 'CLOSED') {
+            return { label: 'Closed', color: '#64748b', stage: 'closed' };
+        }
+        if (cl.cmgd_date) {
+            return { label: 'CMGD', color: '#6366f1', stage: 'cmgd' };
+        }
+        if (String(cl.cpc_status || '').toUpperCase() === 'COMPLETED') {
+            return { label: 'CPC', color: '#0ea5e9', stage: 'cpc' };
+        }
+        return null;
+    }
+
+    async function fetchClosingMap(list) {
+        const map = {};
+        if (!Array.isArray(list) || !list.length) return map;
+        try {
+            const ids = list.map(c => encodeURIComponent(c.id)).join(',');
+            const r = await fetch(
+                `${API_URL}/rest/v1/contract_closing?contract_id=in.(${ids})&select=contract_id,cpc_status,cmgd_date,sfa_date,status`,
+                { headers }
+            );
+            if (!r.ok) throw new Error(`Closing HTTP ${r.status}`);
+            const rows = await r.json();
+            (Array.isArray(rows) ? rows : []).forEach(row => {
+                if (row && row.contract_id != null) {
+                    map[row.contract_id] = row;
+                }
+            });
+        } catch (e) {
+            console.warn('Unable to load indent closing list:', e);
+        }
+        return map;
+    }
+
+    function indentState(indent, closing) {
+        const cs = closingStage(closing);
+        if (cs) return cs;
+        return { label: 'Ongoing', color: '#34C759', stage: 'ongoing' };
+    }
+
     async function fetchContracts(unitId, btn) {
         document.querySelectorAll('.unit-pill').forEach(p => p.classList.remove('active'));
         btn.classList.add('active');
         centerActiveUnit(btn);
 
         document.getElementById('contractSearch').value = '';
+        activeUnitId = unitId;
         document.body.classList.remove('analysis-active');
 
         const panel = document.getElementById('analysis-panel');
@@ -1109,7 +1183,10 @@
         document.getElementById('panel-dates').innerText = '';
 
         if (cacheContracts[unitId]) {
-            renderContractList(cacheContracts[unitId]);
+            const cachedList = cacheContracts[unitId];
+            const cachedClosing = await fetchClosingMap(cachedList);
+            if (activeUnitId !== unitId) return;
+            renderContractList(cachedList, cachedClosing);
             return;
         }
 
@@ -1154,20 +1231,30 @@
             });
 
             cacheContracts[unitId] = data;
-            renderContractList(data);
+            const closingMap = await fetchClosingMap(data);
+            if (activeUnitId !== unitId) return;
+            renderContractList(data, closingMap);
         } catch (e) {
             console.error("Error contracts:", e);
         }
     }
 
-    function renderContractList(data) {
+    function renderContractList(data, closingMap = {}) {
         const list = document.getElementById('contractList');
-        list.innerHTML = data.map(c => `
+        list.innerHTML = data.map(c => {
+            const st = indentState(c, closingMap[c.id]);
+            return `
             <div class="c-card" id="card-${c.id}">
                 <h4>${c.contract_code}</h4>
                 <div class="sub-text">${c.contract_name}</div>
+                <div class="c-meta" style="--c:${st.color}">
+                    <span class="c-dot"></span>
+                    <span class="c-state">${st.label}</span>
+                    ${c.contract_end ? `<span>· ${formatDateMY(c.contract_end)}</span>` : ''}
+                </div>
             </div>
-        `).join('');
+        `;
+        }).join('');
 
         data.forEach(c => {
             const cardEl = document.getElementById(`card-${c.id}`);
@@ -1208,6 +1295,22 @@
             }
         });
         return { wo, interims: [] };
+    }
+
+    async function fetchSingleClosing(indentId) {
+        if (!indentId) return null;
+        try {
+            const rc = await fetch(
+                `${API_URL}/rest/v1/contract_closing?contract_id=eq.${encodeURIComponent(indentId)}&select=cpc_status,cmgd_date,sfa_date,status`,
+                { headers }
+            );
+            if (!rc.ok) return null;
+            const rows = await rc.json();
+            return Array.isArray(rows) && rows.length ? rows[0] : null;
+        } catch (e) {
+            console.warn('Unable to load indent closing record:', e);
+            return null;
+        }
     }
 
     async function openAnalysis(contract) {
@@ -1396,83 +1499,8 @@
             const contractValue = Number(contract.contract_sum || 0);
             document.getElementById('uwContractValue').innerText = formatRM(contractValue);
 
-            const monthlyMap = {};
-            safeInterims.forEach(item => {
-                if (!item.claim_date) return;
-                const date = new Date(item.claim_date);
-                if (isNaN(date.getTime())) return;
-                const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
-                monthlyMap[monthKey] = (monthlyMap[monthKey] || 0) + Number(item.net_amount || item.claim_amount || 0);
-            });
-
-            const startDate = new Date(contract.contract_start);
-            const endDate = new Date(contract.contract_end);
-            let totalContractMonths = 1;
-
-            if (!isNaN(startDate.getTime()) && !isNaN(endDate.getTime())) {
-                totalContractMonths = Math.max(
-                    1,
-                    ((endDate.getFullYear() - startDate.getFullYear()) * 12) + (endDate.getMonth() - startDate.getMonth()) + 1
-                );
-            }
-
-            const base = isNaN(startDate.getTime()) ? new Date() : startDate;
-            const months = [];
-            const cur = new Date(base.getFullYear(), base.getMonth(), 1);
-            for (let i = 0; i < totalContractMonths; i++) {
-                months.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}`);
-                cur.setMonth(cur.getMonth() + 1);
-            }
-
-            const monthlyPlanned = contractValue / totalContractMonths;
-            const planned = months.map((_, i) => monthlyPlanned * (i + 1));
-
-            const keyOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-            const idxOf = v => {
-                const d = new Date(v);
-                if (isNaN(d.getTime())) return null;
-                const k = keyOf(d);
-                let i = months.indexOf(k);
-                if (i === -1) i = k < months[0] ? 0 : months.length - 1;
-                return i;
-            };
-
-            const woAmt = wo => Object.values(wo.section_category || {}).reduce((s, x) => s + Number((x && x.amt) || 0), 0);
-
-            const claimDelta = months.map(() => 0);
-            const interimIdx = {};
-            safeInterims.forEach(it => {
-                const i = idxOf(it.claim_date);
-                if (i === null) return;
-                claimDelta[i] += Number(it.net_amount || it.claim_amount || 0);
-                if (it.interim_no != null) interimIdx[it.interim_no] = i;
-            });
-
-            const woDelta = months.map(() => 0);
-            validWorkOrders.forEach(wo => {
-                const i = idxOf(wo.qpb_date || wo.blueform_created_at || wo.created_at);
-                if (i === null) return;
-                const amt = woAmt(wo);
-
-                if (!wo.interim_no) {
-                    woDelta[i] += amt;
-                } else if (interimIdx[wo.interim_no] !== undefined) {
-                    const j = interimIdx[wo.interim_no];
-                    woDelta[i] += amt;
-                    woDelta[Math.max(i, j)] -= amt;
-                }
-            });
-
-            const now = new Date();
-            const nowKey = keyOf(now);
-            const lastIdx = nowKey < months[0] ? -1 : nowKey > months[months.length - 1] ? months.length - 1 : months.indexOf(nowKey);
-            let run = 0;
-            const actual = months.map((_, i) => {
-                run += claimDelta[i] + woDelta[i];
-                return i <= lastIdx ? run : null;
-            });
-
-            updateUsageLifecycle(contract, safeInterims, validWorkOrders);
+            const closing = await fetchSingleClosing(contract.id);
+            updateUsageLifecycle(contract, safeInterims, validWorkOrders, closing);
 
             [['.u-step-wo', validWorkOrders.length], ['.u-step-interim', safeInterims.length]].forEach(([sel, n]) => {
                 const dot = document.querySelector('#usageEmbedRoot ' + sel + ' .u-dot');
@@ -1494,7 +1522,7 @@
         return value;
     }
 
-    function updateUsageLifecycle(contract, interims, validWorkOrders = []) {
+    function updateUsageLifecycle(contract, interims, validWorkOrders = [], closing = null) {
         const root = document.getElementById('usageEmbedRoot');
         if (!root) return;
 
@@ -1511,6 +1539,13 @@
             n.classList.add('u-done');
             if (k !== 'wo') n.querySelector('.u-dot').innerHTML = check;
         };
+        const addMonths = (date, months) => {
+            const r = new Date(date);
+            const day = r.getDate();
+            r.setMonth(r.getMonth() + months);
+            if (r.getDate() !== day) r.setDate(0);
+            return r;
+        };
 
         Object.keys(nodes).forEach(k => {
             const n = nodes[k];
@@ -1524,15 +1559,27 @@
         setDone('award');
         setCur('wo');
 
-        const end = new Date(contract.contract_end);
-        if (isNaN(end.getTime())) return;
+        const cpcDone  = String((closing && closing.cpc_status) || '').toUpperCase() === 'COMPLETED';
+        const cmgdDone = !!(closing && closing.cmgd_date);
+        const sfaDone  = !!(closing && closing.sfa_date);
 
+        const endDate = contract.contract_end ? new Date(contract.contract_end) : null;
+        const valid = !!endDate && !isNaN(endDate.getTime());
         const today = new Date();
-        const after = m => { const d = new Date(end); d.setMonth(d.getMonth() + m); return d; };
+        const ended = valid && today > endDate;
 
-        if (today > end) { setDone('wo'); setCur('cpc'); }
-        if (today >= after(6)) { setDone('cpc'); setCur('cmgd'); }
-        if (today >= after(18)) { setDone('cmgd'); setCur('sfa'); }
+        if (ended || cpcDone || cmgdDone || sfaDone) {
+            setDone('wo');
+        }
+
+        if (cpcDone) setDone('cpc');
+        else if (ended) setCur('cpc');
+
+        if (cmgdDone) setDone('cmgd');
+        else if (cpcDone && valid && today >= addMonths(endDate, 6)) setCur('cmgd');
+
+        if (sfaDone) setDone('sfa');
+        else if (cmgdDone && valid && today >= addMonths(endDate, 18)) setCur('sfa');
     }
 </script>
 </body>
