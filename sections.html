@@ -1263,25 +1263,37 @@ opacity:0 !important;
     #cardTitle { text-align: center; text-wrap: balance; translate: 0 30px; transition: translate .5s cubic-bezier(.22,1,.36,1); }
     .info-card.show-mobile #cardTitle { translate: 0 0; }
 
-    /* idle state: coloured count circles under the section title */
+    /* idle state: iOS-style ring meters under the section title */
     .idle-stats { display: block; position: relative; height: 0; }
     .idle-stats-inner {
         position: absolute; left: 0; right: 0; top: 28px;
-        display: flex; justify-content: center; gap: 14px;
+        display: flex; justify-content: space-evenly; align-items: center;
         transition: opacity .25s ease .15s;
         pointer-events: none;
     }
-    .idle-dot {
-        width: 50px; height: 50px; border-radius: 50%;
+    .idle-ring {
+        position: relative;
+        width: 56px; height: 56px;
+        flex: none;
+    }
+    .idle-ring svg { width: 100%; height: 100%; display: block; transform: rotate(-90deg); overflow: visible; }
+    .idle-ring .ring-track { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 5.5; }
+    .idle-ring .ring-fill {
+        fill: none; stroke: var(--c); stroke-width: 5.5; stroke-linecap: round;
+        filter: drop-shadow(0 0 3px var(--c));
+        transition: stroke-dasharray .9s cubic-bezier(.22,1,.36,1);
+    }
+    .idle-ring .ring-num {
+        position: absolute; inset: 0;
         display: flex; align-items: center; justify-content: center;
-        background: var(--c); color: #0b2a4a;
-        font-size: 19px; font-weight: 800; line-height: 1;
-        box-shadow: 0 4px 12px rgba(0, 30, 70, .28), inset 0 0 0 2px rgba(255,255,255,.35);
+        color: #fff; font-size: 17px; font-weight: 700; line-height: 1;
+        letter-spacing: -.3px;
+        font-variant-numeric: tabular-nums;
     }
     .info-card.show-mobile .idle-stats-inner { opacity: 0; transition-delay: 0s; }
     @media (max-height: 700px) {
-        .idle-dot { width: 42px; height: 42px; font-size: 16px; }
-        .idle-stats-inner { gap: 12px; }
+        .idle-ring { width: 46px; height: 46px; }
+        .idle-ring .ring-num { font-size: 14px; }
     }
 
     #cardDesc, #openBtn { opacity: 0; pointer-events: none; }
@@ -1952,9 +1964,24 @@ function update() {
             { label: "Available for Closing",      color: "#c084fc", n: currentLists.cpc.length },
             { label: "Financial Deficit Risk",     color: "#ff6b6b", n: currentLists.risk.length }
         ];
+        const idleTotal = currentLists.ongoing.length + currentLists.renewal.length + currentLists.cpc.length;
+        const C = 2 * Math.PI * 22;
         idleStats.innerHTML = `<div class="idle-stats-inner">${
-            idleRows.map(r => `<span class="idle-dot" style="--c:${r.color}" title="${r.label}" aria-label="${r.label}: ${r.n}">${r.n}</span>`).join("")
+            idleRows.map(r => `
+                <div class="idle-ring" style="--c:${r.color}" title="${r.label}" aria-label="${r.label}: ${r.n}">
+                    <svg viewBox="0 0 56 56" aria-hidden="true">
+                        <circle class="ring-track" cx="28" cy="28" r="22"></circle>
+                        <circle class="ring-fill" cx="28" cy="28" r="22" data-p="${idleTotal && r.n ? Math.min(1, r.n / idleTotal) : 0}" stroke-dasharray="0 ${C}"></circle>
+                    </svg>
+                    <span class="ring-num">${r.n}</span>
+                </div>`).join("")
         }</div>`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            idleStats.querySelectorAll(".ring-fill").forEach(f => {
+                const p = parseFloat(f.dataset.p) || 0;
+                f.setAttribute("stroke-dasharray", `${p * C} ${C}`);
+            });
+        }));
         cardDesc.innerHTML = `
             <div class="status-row" onclick="openDetail('ongoing')">
                 <span>Ongoing Contracts</span>
