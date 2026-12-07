@@ -374,7 +374,6 @@
             transform: rotateY(180deg);
         }
 
-        /* Animasi pusingan kecil (subtle peek) sekali sahaja */
         @keyframes subtlePeek {
             0% { transform: rotateY(0deg); }
             50% { transform: rotateY(12deg); }
@@ -439,6 +438,10 @@
             flex: 1 1 0;
             min-width: 0;
         }
+
+        .usage-embed .u-step.u-has-doc { cursor: pointer; }
+        .usage-embed .u-step.u-has-doc:hover .u-dot { transform: scale(1.08); box-shadow: 0 4px 10px rgba(11,61,145,.25); }
+        .usage-embed .u-step.u-has-doc span i { margin-left: 3px; font-size: 9px; color: #dc2626; }
 
         .usage-embed .u-step {
             display: flex;
@@ -724,9 +727,6 @@
             .usage-embed .u-step-interim .u-count-dot { min-width: 19px; font-size: 9px; }
         }
 
-        /* =====================================================
-           POLISH — penampilan lebih kemas (logik tidak diubah)
-           ===================================================== */
         :root {
             --brand: #0077b6; --brand-deep: #0b3d91; --brand-light: #00b4d8;
             --ink: #0f3d6b; --muted: #6b7a8c; --line: #e6eef7;
@@ -742,7 +742,6 @@
                 linear-gradient(60deg, #0b3d91 0%, #0077b6 40%, #00b4d8 100%);
         }
 
-        /* ---- header & unit pills ---- */
         .glass-header {
             background: rgba(255,255,255,.08);
             -webkit-backdrop-filter: blur(14px);
@@ -873,7 +872,6 @@
         .c-meta .c-state { color: var(--c); }
         @keyframes cardIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-        /* ---- keadaan kosong ---- */
         .empty-state {
             display: none;
             flex: 1;
@@ -888,7 +886,6 @@
         .empty-state b { font-size: 16px; font-weight: 800; }
         .empty-state span { font-size: 12.5px; opacity: .75; }
 
-        /* ---- kad analisis ---- */
         .flip-card-front, .flip-card-back {
             border-radius: 26px;
             box-shadow: 0 24px 60px rgba(8,40,110,.30);
@@ -1065,7 +1062,6 @@
         .prog-bar-fill { border-radius: 999px; }
         .sr-foot { display: flex; justify-content: space-between; margin-top: 6px; font-size: 9.5px; font-weight: 700; color: #9aa9ba; }
 
-        /* ---- butang terapung ---- */
         .fab {
             background: linear-gradient(135deg, var(--brand), var(--brand-deep));
             border: 1px solid rgba(255,255,255,.25);
@@ -1139,7 +1135,6 @@
         .usage-embed tbody tr:hover td { background: #f1f7fd; }
         .var-pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; }
 
-        /* ---- state tutup + toggle ---- */
         .closed-wrap { flex-shrink: 0; }
         .closed-toggle {
             display: none;
@@ -1674,7 +1669,6 @@
         return { wo, interims };
     }
 
-    // Fungsi untuk kesan pusingan kecil (subtle peek) sekali sahaja
     function triggerSubtlePeek() {
         const panel = document.getElementById('analysis-panel');
         if (!panel) return;
@@ -2166,11 +2160,11 @@
 
             buildUsageChart(months, planned, actual);
             buildUsageTable(months, planned, actual, false);
-            /* Closing record: sentiasa fetch terkini (tidak dicache dalam IndexedDB) */
+
             let closing = null;
             try {
                 const rc = await fetch(
-                    `${API_URL}/rest/v1/contract_closing?contract_id=eq.${encodeURIComponent(contract.id)}&select=cpc_status,cmgd_date,sfa_date,status`,
+                    `${API_URL}/rest/v1/contract_closing?contract_id=eq.${encodeURIComponent(contract.id)}&select=cpc_status,cmgd_date,sfa_date,status,cpc_pdf_url,cmgd_pdf_url,sfa_pdf_url`,
                     { headers }
                 );
                 if (rc.ok) { const rows = await rc.json(); closing = Array.isArray(rows) && rows.length ? rows[0] : null; }
@@ -2347,7 +2341,6 @@
             return r;
         };
 
-        /* Status sebenar dari jadual contract_closing */
         const cpcDone  = String((closing && closing.cpc_status) || '').toUpperCase() === 'COMPLETED';
         const cmgdDone = !!(closing && closing.cmgd_date);
         const sfaDone  = !!(closing && closing.sfa_date);
@@ -2367,6 +2360,36 @@
 
         if (sfaDone) setDone(sfaNode);
         else if (cmgdDone && valid && today >= addMonths(endDate, 18) && sfaNode) sfaNode.classList.add('u-current');
+
+        const docSteps = [
+            [cpcNode,  'CPC',  closing && closing.cpc_pdf_url,  cpcDone],
+            [cmgdNode, 'CMGD', closing && closing.cmgd_pdf_url, cmgdDone],
+            [sfaNode,  'SFA',  closing && closing.sfa_pdf_url,  sfaDone]
+        ];
+        docSteps.forEach(([node, label, url, done]) => {
+            if (!node) return;
+            const span = node.querySelector('span');
+            const safeUrl = /^https:\/\//i.test(String(url || '')) ? String(url) : '';
+            node.classList.remove('u-has-doc');
+            node.onclick = null;
+            node.removeAttribute('role');
+            node.removeAttribute('tabindex');
+            node.title = '';
+            if (span) span.textContent = label;
+            if (!done) return;
+            if (safeUrl) {
+                node.classList.add('u-has-doc');
+                node.setAttribute('role', 'link');
+                node.tabIndex = 0;
+                node.title = 'View ' + label + ' document';
+                if (span) span.innerHTML = label + ' <i class="fa fa-file-pdf"></i>';
+                const open = ev => { ev.stopPropagation(); window.open(safeUrl, '_blank', 'noopener'); };
+                node.onclick = open;
+                node.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } };
+            } else {
+                node.title = label + ': no document uploaded';
+            }
+        });
     }
 </script>
 </body>
