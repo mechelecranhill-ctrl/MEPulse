@@ -55,7 +55,16 @@ class AppSidebar extends HTMLElement {
                     </div>
                 </div>
 
-                <a href="contract-closing.html" class="menu-link">Contract Closing</a>
+                <div class="menu-group">
+                    <a href="#" class="menu-parent" id="closingBtn">
+                        Contract & Indent Closing <span class="arrow">▼</span>
+                    </a>
+                    <div class="submenu" id="closingMenu">
+                        <a href="contract-closing.html" class="menu-link">Contract Closing</a>
+                        <a href="indent-closing.html" class="menu-link">Indent Closing</a>
+                    </div>
+                </div>
+
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>
             </div>
 
@@ -147,10 +156,10 @@ class AppSidebar extends HTMLElement {
         this.setActiveMenu();
 
         if (localStorage.getItem("role") === "guest") {
-    this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
-    this.querySelector('a[href="contract-closing.html"]').style.display = "none";
-    this.profileBtn.style.pointerEvents = "none";   // guest tak boleh edit profil
-}
+            this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
+            this.closingBtn.closest(".menu-group").style.display = "none";
+            this.profileBtn.style.pointerEvents = "none";
+        }
     }
 
     cacheDOM() {
@@ -180,6 +189,10 @@ class AppSidebar extends HTMLElement {
         this.quotationMenu = this.querySelector("#quotationMenu");
         this.quoteArrow = this.querySelector("#quotationBtn .arrow");
 
+        this.closingBtn = this.querySelector("#closingBtn");
+        this.closingMenu = this.querySelector("#closingMenu");
+        this.closingArrow = this.querySelector("#closingBtn .arrow");
+
         this.menuLinks = this.querySelectorAll(".menu-link");
         this.subLinks = this.querySelectorAll("#dashboardMenu a[data-section]");
         this.indentLinks = this.querySelectorAll("#indentsMenu a[data-section]");
@@ -205,6 +218,12 @@ class AppSidebar extends HTMLElement {
             e.preventDefault();
             const isOpen = this.quotationMenu.classList.toggle("open");
             this.quoteArrow.innerText = isOpen ? "▲" : "▼";
+        });
+
+        this.closingBtn.addEventListener("click", (e) => {
+            e.preventDefault();
+            const isOpen = this.closingMenu.classList.toggle("open");
+            this.closingArrow.innerText = isOpen ? "▲" : "▼";
         });
 
         this.logoutBtn.addEventListener("click", (e) => {
@@ -317,6 +336,12 @@ class AppSidebar extends HTMLElement {
         if (quotePages.includes(fullPath)) {
             this.quotationMenu.classList.add("open");
             this.quoteArrow.innerText = "▲";
+        }
+
+        const closingPages = ['contract-closing.html', 'indent-closing.html'];
+        if (closingPages.includes(fullPath)) {
+            this.closingMenu.classList.add("open");
+            this.closingArrow.innerText = "▲";
         }
 
         this.menuLinks.forEach(link => {
