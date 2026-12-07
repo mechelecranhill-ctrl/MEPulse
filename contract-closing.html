@@ -40,7 +40,6 @@ body{
 .form-tabs button[data-state=waiting]::after{background:var(--orange)}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(255,255,255,.9);outline-offset:2px}
 
-
 .wrap{max-width:900px;margin:22px auto 60px;padding:0 16px}
 .title{display:flex;align-items:center;gap:14px;color:#fff;margin:6px 4px 18px}
 .title .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:rgba(255,255,255,.2)}
@@ -48,24 +47,70 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .title p{margin:2px 0 0;font-size:13px;opacity:.8}
 
 .panel{
-  background:rgba(255,255,255,.94); border-radius:20px; padding:20px;
+  background:rgba(255,255,255,.95); border-radius:20px; padding:20px;
   box-shadow:0 10px 30px rgba(11,61,145,.18); margin-bottom:16px;
 }
 .panel h3{margin:0 0 12px;font-size:14px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px}
 
+.pick{display:grid;grid-template-columns:1fr 1.35fr;gap:16px}
+.field label{
+  display:flex;align-items:center;gap:6px;margin:0 0 7px;
+  font-size:12px;font-weight:700;letter-spacing:.25px;color:#475569;
+}
+.field label i{color:var(--blue);font-size:12px}
 
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.field label{display:block;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted)}
-select,input,textarea{
+input,textarea{
   width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);
   background:#fff;color:var(--ink);font:500 14px inherit;font-family:inherit;margin:0;
   transition:border-color .15s,box-shadow .15s;
 }
+
 select{
-  appearance:none;padding-right:36px;
-  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;
+  width:100%;
+  padding:12px 42px 12px 14px;
+  border-radius:14px;
+  border:1.5px solid #cbd5e1;
+  background-color:#f8fafc;
+  background-image:
+    linear-gradient(180deg, rgba(255,255,255,.92), rgba(248,250,252,.98)),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 7.5L10 12.5L15 7.5' stroke='%230b3d91' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat, no-repeat;
+  background-position:0 0, right 14px center;
+  background-size:100% 100%, 15px 15px;
+  appearance:none;
+  -webkit-appearance:none;
+  color:var(--ink);
+  font:600 14px/1.35 inherit;
+  font-family:inherit;
+  margin:0;
+  cursor:pointer;
+  box-shadow:0 2px 6px rgba(15,23,42,.04), inset 0 1px 0 rgba(255,255,255,.8);
+  transition:border-color .18s ease, box-shadow .18s ease, background-color .18s ease, transform .15s ease;
 }
-select:focus,input:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,122,255,.14)}
+select:hover:not(:disabled){
+  border-color:#93c5fd;
+  background-color:#ffffff;
+  box-shadow:0 4px 12px rgba(0,122,255,.08);
+}
+select:focus{
+  outline:0;
+  border-color:var(--blue);
+  background-color:#ffffff;
+  box-shadow:0 0 0 4px rgba(0,122,255,.15), 0 4px 12px rgba(0,122,255,.08);
+}
+select:disabled{
+  opacity:.65;
+  cursor:not-allowed;
+  background-color:#f1f5f9;
+}
+select option{
+  background:#fff;
+  color:var(--ink);
+  font-weight:500;
+  padding:8px;
+}
+
+input:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,122,255,.14)}
 textarea{min-height:88px;resize:vertical}
 
 .stepper{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 16px}
@@ -175,11 +220,11 @@ body[data-has="0"] .case{display:none !important}
   <div class="panel">
     <div class="pick">
       <div class="field">
-        <label for="unit">Unit</label>
+        <label for="unit"><i class="fa fa-building"></i> Unit</label>
         <select id="unit" onchange="loadContracts()"></select>
       </div>
       <div class="field">
-        <label for="contract">Contract</label>
+        <label for="contract"><i class="fa fa-file-signature"></i> Contract</label>
         <select id="contract" onchange="loadData()"></select>
       </div>
     </div>
@@ -285,7 +330,6 @@ async function apiFetch(url, options = {}){
     return response;
 }
 
-/* PATCH jika closing record wujud, jika tidak POST baru */
 async function upsertClosing(payload){
     if (currentClosing && currentClosing.id) {
         await apiFetch(
@@ -300,11 +344,10 @@ async function upsertClosing(payload){
         try {
             const rows = await response.json();
             if (Array.isArray(rows) && rows.length) currentClosing = rows[0];
-        } catch (e) { /* response kosong */ }
+        } catch (e) {}
     }
 }
 
-/* ===================== TAB ===================== */
 function showTab(event, type){
     document.querySelectorAll("[data-tab]").forEach(el => {
         el.classList.toggle("active", el.dataset.tab === type);
@@ -314,13 +357,12 @@ function showTab(event, type){
     getEl("sfaTab").style.display  = type === "sfa"  ? "block" : "none";
 }
 
-/* ===================== LOAD UNITS ===================== */
 async function loadUnits(){
     try {
         const response = await apiFetch(`${API_URL}/rest/v1/units?select=id,unit_name`);
         const data = await response.json();
         const unitSelect = getEl("unit");
-        unitSelect.innerHTML = '<option value="">Select Unit</option>';
+        unitSelect.innerHTML = '<option value="">— Pilih Unit —</option>';
         if (!Array.isArray(data)) throw new Error("Invalid units response");
 
         data.forEach(unit => {
@@ -340,15 +382,14 @@ async function loadUnits(){
     }
 }
 
-/* ===================== LOAD CONTRACTS ===================== */
 async function loadContracts(){
     const unitId = getEl("unit").value;
     const contractSelect = getEl("contract");
-    contractSelect.innerHTML = '<option value="">Loading...</option>';
+    contractSelect.innerHTML = '<option value="">Memuatkan senarai contract...</option>';
     resetClosingForm();
 
     if (!unitId) {
-        contractSelect.innerHTML = '<option value="">Select Contract</option>';
+        contractSelect.innerHTML = '<option value="">— Pilih Contract —</option>';
         return;
     }
 
@@ -360,23 +401,22 @@ async function loadContracts(){
             `&order=contract_start.asc`
         );
         const data = await response.json();
-        contractSelect.innerHTML = '<option value="">Select Contract</option>';
+        contractSelect.innerHTML = `<option value="">${data.length ? "— Pilih Contract (${data.length} tersedia) —" : "Tiada contract untuk unit ini"}</option>`;
         if (!Array.isArray(data)) throw new Error("Invalid contract response");
 
         data.forEach(item => {
             const option = document.createElement("option");
             option.value = item.id;
-            option.textContent = item.contract_code + (item.contract_name ? ` - ${item.contract_name}` : "");
+            option.textContent = item.contract_code + (item.contract_name ? `  •  ${item.contract_name}` : "");
             contractSelect.appendChild(option);
         });
     } catch (error) {
         console.error("Error loading contracts:", error);
-        contractSelect.innerHTML = '<option value="">Unable to load contracts</option>';
+        contractSelect.innerHTML = '<option value="">Gagal memuatkan contract</option>';
         alert("Gagal mendapatkan Contract.\n\n" + error.message);
     }
 }
 
-/* ===================== RESET FORM ===================== */
 function resetClosingForm(){
     contract = null;
     currentClosing = null;
@@ -404,7 +444,6 @@ function resetClosingForm(){
     getEl("btnSFA").style.display = "none";
 }
 
-/* ===================== LOAD CONTRACT DATA ===================== */
 async function loadData(){
     const contractId = getEl("contract").value;
     resetClosingForm();
@@ -418,7 +457,6 @@ async function loadData(){
         if (!Array.isArray(contractRows) || !contractRows.length) throw new Error("Contract tidak dijumpai.");
         contract = contractRows[0];
 
-        /* closing record sedia ada: untuk papar semula status CPC / CMGD / SFA */
         try {
             const closingResponse = await apiFetch(
                 `${API_URL}/rest/v1/contract_closing?contract_id=eq.${encodeURIComponent(contract.id)}&select=*`
@@ -434,14 +472,13 @@ async function loadData(){
         const contractEnd = new Date(contract.contract_end);
         if (isNaN(contractEnd.getTime())) throw new Error("contract_end tidak sah untuk contract ini.");
 
-        const cpcEligible = today >= contractEnd;               /* CPC: kontrak telah tamat */
-        const cmgdDate = addMonthsSafe(contractEnd, 6);         /* CMGD: +6 bulan */
+        const cpcEligible = today >= contractEnd;
+        const cmgdDate = addMonthsSafe(contractEnd, 6);
         const cmgdEligible = today >= cmgdDate;
-        const sfaDate = addMonthsSafe(contractEnd, 18);         /* SFA: +18 bulan */
+        const sfaDate = addMonthsSafe(contractEnd, 18);
         const sfaEligible = today >= sfaDate;
-        const cpcDone = isCpcDone();                            /* CMGD & SFA wajib CPC siap */
+        const cpcDone = isCpcDone();
 
-        /* ---- CPC ---- */
         if (currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED") {
             getEl("contractEnd").innerHTML = "✅ CPC COMPLETED";
             getEl("btnCPC").style.display = "none";
@@ -454,7 +491,6 @@ async function loadData(){
             getEl("btnCPC").style.display = "none";
         }
 
-        /* ---- CMGD ---- */
         if (currentClosing && currentClosing.cmgd_date) {
             getEl("cmgdStatus").innerHTML =
                 "✅ CMGD COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.cmgd_date))}</small>`;
@@ -476,7 +512,6 @@ async function loadData(){
             getEl("btnCMGD").style.display = "none";
         }
 
-        /* ---- SFA ---- */
         if (currentClosing && currentClosing.sfa_date) {
             getEl("sfaStatus").innerHTML =
                 "✅ SFA COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.sfa_date))}</small>`;
@@ -505,7 +540,6 @@ async function loadData(){
     }
 }
 
-/* ===================== SAVE CPC ===================== */
 async function saveCPC(){
     if (!contract) { alert("Sila pilih contract dahulu."); return; }
 
@@ -535,7 +569,6 @@ async function saveCPC(){
     }
 }
 
-/* ===================== SAVE CMGD ===================== */
 async function saveCMGD(){
     if (!contract) { alert("Sila pilih contract dahulu."); return; }
 
@@ -544,7 +577,6 @@ async function saveCMGD(){
     const cmgdDateValue = getEl("cmgd").value;
     if (!cmgdDateValue) { alert("Sila masukkan CMGD Date."); return; }
 
-    /* eligible: contract end + 6 bulan */
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 6);
     const selectedDate = new Date(cmgdDateValue);
 
@@ -578,7 +610,6 @@ async function saveCMGD(){
     }
 }
 
-/* ===================== SAVE SFA ===================== */
 async function saveSFA(){
     if (!contract) { alert("Sila pilih contract dahulu."); return; }
 
@@ -587,7 +618,6 @@ async function saveSFA(){
     const sfaDateValue = getEl("sfa").value;
     if (!sfaDateValue) { alert("Sila masukkan SFA Date."); return; }
 
-    /* eligible: contract end + 18 bulan */
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 18);
     const selectedDate = new Date(sfaDateValue);
 
@@ -627,10 +657,8 @@ async function saveSFA(){
     }
 }
 
-/* ===================== INIT ===================== */
 document.addEventListener("DOMContentLoaded", () => { loadUnits(); });
 
-/* ===================== PAPARAN: sync status ke stepper / tab ===================== */
 (function(){
     const map = [["contractEnd","cpc"], ["cmgdStatus","cmgd"], ["sfaStatus","sfa"]];
     const label = { done:"Selesai", eligible:"Layak", waiting:"Menunggu", idle:"-" };
