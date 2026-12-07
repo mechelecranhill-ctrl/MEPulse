@@ -1268,9 +1268,10 @@ opacity:0 !important;
     .idle-stats-inner {
         display: flex; justify-content: space-evenly; align-items: center;
         height: 100%;
-        transition: opacity .25s ease .15s;
+        transition: opacity .25s ease;
         pointer-events: none;
     }
+    .status-badge { transition: opacity .2s ease; }
     .idle-ring {
         position: relative;
         width: var(--ring); height: var(--ring);
@@ -1859,6 +1860,9 @@ function createWheel(){
 
             const img = el.querySelector(".section-helm");
             document.body.classList.add("hide-wheel");
+            if(!card.classList.contains("show-mobile")){
+                flyRings("open", img ? window.innerHeight - (card.offsetHeight || 220) - 20 : null);
+            }
             if(img){
                 const r = img.getBoundingClientRect();
                 const fl = document.createElement("img");
@@ -1895,6 +1899,92 @@ function createWheel(){
     render();
 }
 
+const RING_C = 2 * Math.PI * 25;
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let flyItems = [];
+
+function clearFly(){
+    flyItems.forEach(f => {
+        try { f.anim.cancel(); } catch(e) {}
+        f.clone.remove();
+        f.restore();
+    });
+    flyItems = [];
+}
+
+// Rings <-> badges: the idle rings glide into the number badges on the right (open),
+// and the badges glide back into the rings (close).
+function flyRings(dir, targetTop){
+    clearFly();
+    if (reduceMotion) return;
+
+    const rings  = [...idleStats.querySelectorAll(".idle-ring")];
+    const badges = [...cardDesc.querySelectorAll(".status-badge")];
+    if (!rings.length || rings.length !== badges.length) return;
+
+    const cardTop = card.getBoundingClientRect().top;
+    let shift = 0;
+    if (dir === "open") {
+        shift = targetTop == null ? 0 : targetTop - cardTop;
+    } else {
+        const idleTop = card.style.top ? window.innerHeight * 0.7 : cardTop;
+        shift = idleTop - cardTop;
+    }
+
+    const size = rings[0].offsetWidth || 64;
+    const centre = (r, dy) => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 + dy });
+    const tf = (c, sc) => `translate(${c.x - size / 2}px, ${c.y - size / 2}px) scale(${sc})`;
+    const ease = "cubic-bezier(.22,1,.36,1)";
+
+    rings.forEach((ring, i) => {
+        const badge = badges[i];
+        const rr = ring.getBoundingClientRect();
+        const br = badge.getBoundingClientRect();
+        const badgeScale = Math.min(1, (br.height * 1.1) / size);
+
+        const ringPos  = centre(rr, dir === "close" ? shift : 0);
+        const badgePos = centre(br, dir === "open"  ? shift : 0);
+        const A = dir === "open" ? { c: ringPos,  s: 1 }          : { c: badgePos, s: badgeScale };
+        const B = dir === "open" ? { c: badgePos, s: badgeScale } : { c: ringPos,  s: 1 };
+
+        const clone = ring.cloneNode(true);
+        clone.style.cssText += `;position:fixed;left:0;top:0;width:${size}px;height:${size}px;z-index:10001;pointer-events:none;will-change:transform,opacity;`;
+        const fill = clone.querySelector(".ring-fill");
+        if (fill) {
+            fill.style.transition = "none";
+            fill.setAttribute("stroke-dasharray", `${(parseFloat(fill.dataset.p) || 0) * RING_C} ${RING_C}`);
+        }
+        document.body.appendChild(clone);
+
+        // hide the real element until the clone lands on it
+        const target = dir === "open" ? badge : ring;
+        target.style.transition = "none";
+        target.style.opacity = "0";
+        if (dir === "open") ring.style.opacity = "0";
+
+        const restore = () => {
+            target.style.transition = "";
+            target.style.opacity = "";
+            if (dir === "open") { ring.style.opacity = ""; }
+        };
+
+        const anim = clone.animate([
+            { transform: tf(A.c, A.s), opacity: 1, easing: ease },
+            { transform: tf(B.c, B.s), opacity: 1, offset: .8 },
+            { transform: tf(B.c, B.s), opacity: 0 }
+        ], { duration: 720, delay: i * 50, fill: "both" });
+
+        anim.onfinish = () => {
+            if (dir === "open") ring.style.opacity = "";
+            target.style.transition = "";
+            target.style.opacity = "";
+            clone.remove();
+            flyItems = flyItems.filter(f => f.clone !== clone);
+        };
+        flyItems.push({ clone, anim, restore });
+    });
+}
+
 function dismissFloating(){
     if(currentFloating){ currentFloating.remove(); currentFloating = null; }
 }
@@ -1918,6 +2008,7 @@ function update() {
     if (itemEls.length === 0) return;
 
     closeDetail();
+    clearFly();
 
     itemEls.forEach(e => e.classList.remove("active"));
     itemEls[index].classList.add("active");
@@ -2231,6 +2322,7 @@ window.addEventListener("touchend", e => {
 document.addEventListener("click", e => {
     if(!isMobile) return;
     if(!card.contains(e.target) && !e.target.closest(".item") && e.target.id !== "openBtn"){
+        if(card.classList.contains("show-mobile")) flyRings("close");
         card.classList.remove("show-mobile");
         document.body.classList.remove("hide-wheel");
         document.body.style.removeProperty("--blue-top");
