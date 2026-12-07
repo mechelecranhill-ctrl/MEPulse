@@ -141,7 +141,7 @@ textarea{min-height:88px;resize:vertical}
   padding:14px 16px;border-radius:14px;border-left:4px solid #cbd5e1;background:var(--soft);
   color:#334155;font-weight:700;font-size:14px;line-height:1.5;
 }
-.status:empty::before{content:"Tiada status untuk dipaparkan";font-weight:500;color:#94a3b8}
+.status:empty::before{content:"No status to display";font-weight:500;color:#94a3b8}
 .status small{display:block;margin-top:2px;font-weight:500;opacity:.85}
 .status[data-state=done]{background:#ecfdf3;border-color:var(--green);color:#15803d}
 .status[data-state=eligible]{background:#eff6ff;border-color:var(--blue);color:#0a64d6}
@@ -218,8 +218,8 @@ body[data-has="0"] .case{display:none !important}
   <div class="title">
     <div class="ico"><i class="fa fa-file-contract"></i></div>
     <div>
-      <h2>Closing Contract</h2>
-      <p>CPC selepas kontrak tamat, CMGD +6 bulan, SFA +18 bulan</p>
+      <h2>Contract Closing</h2>
+      <p>CPC after contract end, CMGD +6 months, SFA +18 months</p>
     </div>
   </div>
 
@@ -236,7 +236,7 @@ body[data-has="0"] .case{display:none !important}
     </div>
   </div>
 
-  <div class="empty"><i class="fa fa-hand-pointer"></i><p>Pilih unit dan contract untuk mula proses closing.</p></div>
+  <div class="empty"><i class="fa fa-hand-pointer"></i><p>Select a unit and contract to begin the closing process.</p></div>
 
   <div class="case">
     <div class="stepper">
@@ -270,7 +270,7 @@ body[data-has="0"] .case{display:none !important}
             <select id="defect"><option>Completed</option><option>Pending</option></select>
           </div>
         </div>
-        <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Catatan (jika ada)"></textarea></div>
+        <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Remarks (optional)"></textarea></div>
       </div>
 
       <button id="btnCMGD" class="btn primary" onclick="saveCMGD()">Submit CMGD</button>
@@ -287,7 +287,7 @@ body[data-has="0"] .case{display:none !important}
           <div class="field"><label for="retention">Retention</label><div class="rm"><span>RM</span><input type="number" id="retention" step="any"></div></div>
           <div class="field"><label for="pg">PG Release</label><div class="rm"><span>RM</span><input type="number" id="pg" step="any"></div></div>
         </div>
-        <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Catatan (jika ada)"></textarea></div>
+        <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Remarks (optional)"></textarea></div>
       </div>
 
       <button id="btnSFA" class="btn green" onclick="saveSFA()">CLOSE CONTRACT</button>
@@ -370,7 +370,7 @@ async function loadUnits(){
         const response = await apiFetch(`${API_URL}/rest/v1/units?select=id,unit_name`);
         const data = await response.json();
         const unitSelect = getEl("unit");
-        unitSelect.innerHTML = '<option value="">— Pilih Unit —</option>';
+        unitSelect.innerHTML = '<option value="">— Select Unit —</option>';
         if (!Array.isArray(data)) throw new Error("Invalid units response");
 
         data.forEach(unit => {
@@ -387,19 +387,19 @@ async function loadUnits(){
         }
     } catch (error) {
         console.error("Error loading units:", error);
-        alert("Gagal mendapatkan Unit.\n\n" + error.message);
+        alert("Failed to load units.\n\n" + error.message);
     }
 }
 
 async function loadContracts(){
     const unitId = getEl("unit").value;
     const contractSelect = getEl("contract");
-    contractSelect.innerHTML = '<option value="">Memuatkan senarai contract...</option>';
+    contractSelect.innerHTML = '<option value="">Loading contracts...</option>';
     contractSelect.title = "";
     resetClosingForm();
 
     if (!unitId) {
-        contractSelect.innerHTML = '<option value="">— Pilih Contract —</option>';
+        contractSelect.innerHTML = '<option value="">— Select Contract —</option>';
         return;
     }
 
@@ -411,8 +411,9 @@ async function loadContracts(){
             `&order=contract_start.asc`
         );
         const data = await response.json();
-        contractSelect.innerHTML = `<option value="">${data.length ? `— Pilih Contract (${data.length} tersedia) —` : "Tiada contract untuk unit ini"}</option>`;
         if (!Array.isArray(data)) throw new Error("Invalid contract response");
+
+        contractSelect.innerHTML = `<option value="">${data.length ? `— Select Contract (${data.length} available) —` : "No contracts available for this unit"}</option>`;
 
         data.forEach(item => {
             const option = document.createElement("option");
@@ -424,8 +425,8 @@ async function loadContracts(){
         });
     } catch (error) {
         console.error("Error loading contracts:", error);
-        contractSelect.innerHTML = '<option value="">Gagal memuatkan contract</option>';
-        alert("Gagal mendapatkan Contract.\n\n" + error.message);
+        contractSelect.innerHTML = '<option value="">Unable to load contracts</option>';
+        alert("Failed to load contracts.\n\n" + error.message);
     }
 }
 
@@ -470,7 +471,7 @@ async function loadData(){
             `${API_URL}/rest/v1/contract?id=eq.${encodeURIComponent(contractId)}&select=*`
         );
         const contractRows = await contractResponse.json();
-        if (!Array.isArray(contractRows) || !contractRows.length) throw new Error("Contract tidak dijumpai.");
+        if (!Array.isArray(contractRows) || !contractRows.length) throw new Error("Contract not found.");
         contract = contractRows[0];
 
         try {
@@ -486,7 +487,7 @@ async function loadData(){
 
         const today = new Date();
         const contractEnd = new Date(contract.contract_end);
-        if (isNaN(contractEnd.getTime())) throw new Error("contract_end tidak sah untuk contract ini.");
+        if (isNaN(contractEnd.getTime())) throw new Error("Invalid contract end date for this contract.");
 
         const cpcEligible = today >= contractEnd;
         const cmgdDate = addMonthsSafe(contractEnd, 6);
@@ -516,7 +517,7 @@ async function loadData(){
             getEl("btnCMGD").style.display = "none";
         } else if (!cpcDone) {
             getEl("cmgdStatus").innerHTML =
-                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>CMGD hanya boleh dibuat selepas CPC selesai</small>";
+                "🔒 CPC must be completed first<br>" + "<small>CMGD can only be submitted after CPC is completed</small>";
             getEl("btnCMGD").style.display = "none";
         } else if (cmgdEligible) {
             getEl("cmgdStatus").innerHTML =
@@ -539,7 +540,7 @@ async function loadData(){
             getEl("btnSFA").style.display = "none";
         } else if (!cpcDone) {
             getEl("sfaStatus").innerHTML =
-                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>SFA hanya boleh dibuat selepas CPC selesai</small>";
+                "🔒 CPC must be completed first<br>" + "<small>SFA can only be submitted after CPC is completed</small>";
             getEl("btnSFA").style.display = "none";
         } else if (sfaEligible) {
             getEl("sfaStatus").innerHTML =
@@ -552,19 +553,19 @@ async function loadData(){
         }
     } catch (error) {
         console.error("Error loading contract data:", error);
-        alert("Gagal mendapatkan data contract.\n\n" + error.message);
+        alert("Failed to load contract data.\n\n" + error.message);
     }
 }
 
 async function saveCPC(){
-    if (!contract) { alert("Sila pilih contract dahulu."); return; }
+    if (!contract) { alert("Please select a contract first."); return; }
 
     if (!getEl("c1").checked || !getEl("c2").checked || !getEl("c3").checked) {
-        alert("Sila lengkapkan semua CPC checklist.");
+        alert("Please complete all items in the CPC checklist.");
         return;
     }
     if (new Date() < new Date(contract.contract_end)) {
-        alert("Contract masih belum tamat. CPC belum boleh dibuat.");
+        alert("The contract has not ended yet. CPC cannot be submitted.");
         return;
     }
 
@@ -578,7 +579,7 @@ async function saveCPC(){
         await loadData();
     } catch (error) {
         console.error("Error saving CPC:", error);
-        alert("Gagal save CPC.\n\n" + error.message);
+        alert("Failed to save CPC.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "Submit CPC";
@@ -586,22 +587,22 @@ async function saveCPC(){
 }
 
 async function saveCMGD(){
-    if (!contract) { alert("Sila pilih contract dahulu."); return; }
+    if (!contract) { alert("Please select a contract first."); return; }
 
-    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum CMGD."); return; }
+    if (!isCpcDone()) { alert("CPC must be completed before submitting CMGD."); return; }
 
     const cmgdDateValue = getEl("cmgd").value;
-    if (!cmgdDateValue) { alert("Sila masukkan CMGD Date."); return; }
+    if (!cmgdDateValue) { alert("Please enter the CMGD Date."); return; }
 
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 6);
     const selectedDate = new Date(cmgdDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("CMGD belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        alert("Not yet eligible for CMGD.\n\nAvailable after: " + formatDate(eligibleDate));
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("CMGD Date tidak boleh sebelum " + formatDate(eligibleDate));
+        alert("CMGD Date cannot be earlier than " + formatDate(eligibleDate));
         return;
     }
 
@@ -619,7 +620,7 @@ async function saveCMGD(){
         await loadData();
     } catch (error) {
         console.error("Error saving CMGD:", error);
-        alert("Gagal save CMGD.\n\n" + error.message);
+        alert("Failed to save CMGD.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "Submit CMGD";
@@ -627,25 +628,25 @@ async function saveCMGD(){
 }
 
 async function saveSFA(){
-    if (!contract) { alert("Sila pilih contract dahulu."); return; }
+    if (!contract) { alert("Please select a contract first."); return; }
 
-    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum SFA."); return; }
+    if (!isCpcDone()) { alert("CPC must be completed before submitting SFA."); return; }
 
     const sfaDateValue = getEl("sfa").value;
-    if (!sfaDateValue) { alert("Sila masukkan SFA Date."); return; }
+    if (!sfaDateValue) { alert("Please enter the SFA Date."); return; }
 
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 18);
     const selectedDate = new Date(sfaDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("SFA belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        alert("Not yet eligible for SFA.\n\nAvailable after: " + formatDate(eligibleDate));
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("SFA Date tidak boleh sebelum " + formatDate(eligibleDate));
+        alert("SFA Date cannot be earlier than " + formatDate(eligibleDate));
         return;
     }
-    if (!confirm("Adakah anda pasti mahu CLOSE CONTRACT ini?")) return;
+    if (!confirm("Are you sure you want to CLOSE this contract?")) return;
 
     const button = getEl("btnSFA");
     button.disabled = true;
@@ -662,11 +663,11 @@ async function saveSFA(){
             sfa_remarks: getEl("sfaRemark").value,
             status: "CLOSED"
         });
-        alert("Contract Closed Successfully.");
+        alert("Contract closed successfully.");
         await loadData();
     } catch (error) {
         console.error("Error closing contract:", error);
-        alert("Gagal close contract.\n\n" + error.message);
+        alert("Failed to close contract.\n\n" + error.message);
     } finally {
         button.disabled = false;
         button.innerText = "CLOSE CONTRACT";
@@ -677,7 +678,7 @@ document.addEventListener("DOMContentLoaded", () => { loadUnits(); });
 
 (function(){
     const map = [["contractEnd","cpc"], ["cmgdStatus","cmgd"], ["sfaStatus","sfa"]];
-    const label = { done:"Selesai", eligible:"Layak", waiting:"Menunggu", idle:"-" };
+    const label = { done:"Completed", eligible:"Eligible", waiting:"Waiting", idle:"-" };
 
     function stateOf(text){
         text = (text || "").trim();
