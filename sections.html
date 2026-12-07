@@ -1260,7 +1260,7 @@ opacity:0 !important;
         padding: 26px 40px 40px;
     }
 
-    #cardTitle { text-align: center; text-wrap: balance; translate: 0 30px; transition: translate .5s cubic-bezier(.22,1,.36,1); }
+    #cardTitle { text-align: center; text-wrap: balance; translate: 0 calc(30px - var(--title-lift, 0px)); transition: translate .5s cubic-bezier(.22,1,.36,1); }
     .info-card.show-mobile #cardTitle { translate: 0 0; }
 
     /* idle state: iOS-style ring meters, anchored at a fixed spot so every section aligns the same */
@@ -1934,6 +1934,18 @@ function update() {
     layoutSectionList();
     if (!isMobile) updateHero();
     cardTitle.innerText = isMobile ? item.title : "Contract Overview";
+
+    if (isMobile) {
+        // 2-line titles: lift them so their last line sits where a 1-line title sits
+        cardTitle.style.setProperty("--title-lift", "0px");
+        const rng = document.createRange();
+        rng.selectNodeContents(cardTitle);
+        const lines = new Set([...rng.getClientRects()].map(r => Math.round(r.top))).size;
+        if (lines > 1) {
+            const lineH = cardTitle.offsetHeight / lines;
+            cardTitle.style.setProperty("--title-lift", ((lines - 1) * lineH) + "px");
+        }
+    }
 
     currentLists = { ongoing: [], renewal: [], cpc: [], risk: [] };
 
