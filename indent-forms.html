@@ -612,7 +612,7 @@ async function openPicker() {
   box.innerHTML = '<div class="empty">Loading...</div>';
 
   const rows = ids.length
-    ? await api(`work_orders?contract_id=in.(${ids.join(',')})&indent_id=is.null&status=in.(QUO-APP,BLUEFORM,APP-EXEC,APP-HOS,APP-HOD,APPROVED)&select=id,contract_id,work_id,status,description,amount_spent&order=work_id.asc`)
+    ? await api(`work_orders?contract_id=in.(${ids.join(',')})&indent_id=is.null&status=in.(QUO-APP,BLUEFORM,APP-EXEC,APP-HOS,APP-HOD,APPROVED,INDENT,INDENT%20APPROVED)&select=id,contract_id,work_id,status,description,amount_spent&order=work_id.asc`)
     : [];
 
   window._pickRows = rows || [];
@@ -771,7 +771,10 @@ async function assign() {
     if (!ok) return;
   }
   try {
-    await api(`work_orders?id=in.(${ids.join(',')})`, { method: 'PATCH', body: JSON.stringify({ indent_id: current.id, status: 'INDENT' }) });
+    const keep = ids.filter(id => (window._pickRows || []).some(w => String(w.id) === id && w.status === 'INDENT APPROVED'));
+    const rest = ids.filter(id => !keep.includes(id));
+    if (rest.length) await api(`work_orders?id=in.(${rest.join(',')})`, { method: 'PATCH', body: JSON.stringify({ indent_id: current.id, status: 'INDENT' }) });
+    if (keep.length) await api(`work_orders?id=in.(${keep.join(',')})`, { method: 'PATCH', body: JSON.stringify({ indent_id: current.id }) });
     await openIndent(current.id);
     showToast('Work IDs added to indent.', 'success');
   } catch (e) { console.error(e); showToast('Failed to add Work IDs to indent.', 'error'); }
