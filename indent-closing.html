@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://fonts.googleapis.com https://fonts.gstatic.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; img-src 'self' data: https:;">
+<title>Indent Closing System</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+
+<style>
+:root{
+  --navy:#0b3d91; --blue:#007AFF; --green:#34C759; --orange:#FF9500;
+  --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --soft:#f1f5f9;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; min-height:100vh; color:var(--ink);
+  font-family:-apple-system,system-ui,"Segoe UI",sans-serif;
+  background:linear-gradient(60deg,#0b3d91,#0077b6,#00b4d8) fixed;
+}
+
+.glass-header{
+  width:100%; height:60px; position:relative; z-index:1000;
+  display:flex; align-items:center; justify-content:center; padding:0 12px;
+  background:radial-gradient(circle at top,rgba(255,255,255,.15),transparent 35%),
+             linear-gradient(60deg,#0b3d91 0%,#0077b6 40%,#00b4d8 100%);
+  box-shadow:0 4px 15px rgba(0,0,0,.1);
+}
+.form-tabs{display:flex;gap:6px;padding:4px;border-radius:999px;background:rgba(255,255,255,.16)}
+.form-tabs button{
+  display:inline-flex;align-items:center;gap:7px;padding:8px 16px;border:0;border-radius:999px;
+  background:transparent;color:#fff;font:600 13px inherit;font-family:inherit;cursor:pointer;
+  transition:background .2s,color .2s;
+}
+.form-tabs button:hover{background:rgba(255,255,255,.18)}
+.form-tabs button.active{background:#fff;color:var(--navy)}
+.form-tabs button[data-state]:not([data-state=idle])::after{content:"";width:7px;height:7px;border-radius:50%}
+.form-tabs button[data-state=done]::after{background:var(--green)}
+.form-tabs button[data-state=eligible]::after{background:var(--blue)}
+.form-tabs button[data-state=waiting]::after{background:var(--orange)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid rgba(255,255,255,.9);outline-offset:2px}
+
+
+.wrap{max-width:900px;margin:22px auto 60px;padding:0 16px}
+.title{display:flex;align-items:center;gap:14px;color:#fff;margin:6px 4px 18px}
+.title .ico{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:rgba(255,255,255,.2)}
+.title h2{margin:0;font-size:22px;font-weight:800;letter-spacing:.2px}
+.title p{margin:2px 0 0;font-size:13px;opacity:.8}
+
+.panel{
+  background:rgba(255,255,255,.94); border-radius:20px; padding:20px;
+  box-shadow:0 10px 30px rgba(11,61,145,.18); margin-bottom:16px;
+}
+.panel h3{margin:0 0 12px;font-size:14px;font-weight:700;color:var(--navy);display:flex;align-items:center;gap:8px}
+
+
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field label{display:block;margin:0 0 6px;font-size:12px;font-weight:600;color:var(--muted)}
+select,input,textarea{
+  width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid var(--line);
+  background:#fff;color:var(--ink);font:500 14px inherit;font-family:inherit;margin:0;
+  transition:border-color .15s,box-shadow .15s;
+}
+select{
+  appearance:none;padding-right:36px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+select:focus,input:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(0,122,255,.14)}
+textarea{min-height:88px;resize:vertical}
+
+.stepper{display:grid;grid-template-columns:repeat(3,1fr);margin:0 0 16px}
+.step{position:relative;border:0;background:none;color:#fff;font:inherit;text-align:center;padding:0 6px;cursor:pointer}
+.step::after{content:"";position:absolute;top:19px;left:calc(50% + 26px);right:calc(-50% + 26px);height:2px;background:rgba(255,255,255,.35)}
+.step:last-child::after{display:none}
+.step .dot{
+  width:40px;height:40px;margin:0 auto 8px;border-radius:50%;display:grid;place-items:center;
+  font-weight:800;font-size:14px;background:rgba(255,255,255,.18);border:2px solid rgba(255,255,255,.55);
+  transition:box-shadow .2s,background .2s;
+}
+.step strong{display:block;font-size:13px}
+.step .st{display:block;font-size:11px;opacity:.8;margin-top:1px}
+.step.active .dot{box-shadow:0 0 0 5px rgba(255,255,255,.3)}
+.step[data-state=done] .dot{background:var(--green);border-color:var(--green)}
+.step[data-state=done] .dot span{display:none}
+.step[data-state=done] .dot::after{content:"\2713"}
+.step[data-state=eligible] .dot{background:#fff;border-color:#fff;color:var(--navy)}
+.step[data-state=waiting] .dot{background:var(--orange);border-color:var(--orange)}
+
+.status{
+  padding:14px 16px;border-radius:14px;border-left:4px solid #cbd5e1;background:var(--soft);
+  color:#334155;font-weight:700;font-size:14px;line-height:1.5;
+}
+.status:empty::before{content:"Tiada status untuk dipaparkan";font-weight:500;color:#94a3b8}
+.status small{display:block;margin-top:2px;font-weight:500;opacity:.85}
+.status[data-state=done]{background:#ecfdf3;border-color:var(--green);color:#15803d}
+.status[data-state=eligible]{background:#eff6ff;border-color:var(--blue);color:#0a64d6}
+.status[data-state=waiting]{background:#fff7ed;border-color:var(--orange);color:#b45309}
+
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.stack{display:grid;gap:14px;margin-top:16px}
+.rm{position:relative}
+.rm span{position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;font-weight:700;color:var(--muted)}
+.rm input{padding-left:42px}
+
+.checklist{display:grid;gap:8px}
+.check{
+  display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;cursor:pointer;
+  border:1.5px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:#334155;
+  transition:background .15s,border-color .15s;
+}
+.check input{
+  appearance:none;width:22px;height:22px;flex:none;padding:0;border-radius:7px;border:2px solid #cbd5e1;
+  display:grid;place-items:center;background:#fff;cursor:pointer;
+}
+.check input:checked{background:var(--blue);border-color:var(--blue)}
+.check input:checked::after{content:"";width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(-.5px,-1px) rotate(45deg)}
+.check:has(input:checked){background:#eff6ff;border-color:var(--blue)}
+
+.btn{
+  width:100%;margin-top:18px;padding:14px;border:0;border-radius:14px;color:#fff;cursor:pointer;
+  font:700 15px inherit;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:9px;
+  box-shadow:0 8px 18px rgba(0,122,255,.28);transition:transform .15s,box-shadow .15s,opacity .15s;
+}
+.btn::before{font-family:"Font Awesome 6 Free";font-weight:900;content:var(--ico)}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:none}
+.btn:disabled{opacity:.6;cursor:wait;transform:none}
+.primary{background:linear-gradient(135deg,#007AFF,#2f9bff)}
+.green{background:linear-gradient(135deg,#1fae47,#34C759);box-shadow:0 8px 18px rgba(52,199,89,.3)}
+#btnCPC{--ico:"\f00c"} #btnCMGD{--ico:"\f00c"} #btnSFA{--ico:"\f023"}
+
+.empty{display:none;text-align:center;color:#fff;padding:34px 16px;border-radius:20px;border:2px dashed rgba(255,255,255,.4)}
+.empty i{font-size:28px;margin-bottom:10px;opacity:.85}
+.empty p{margin:0;font-size:14px;opacity:.9}
+body[data-has="0"] .empty{display:block}
+body[data-has="0"] .case{display:none !important}
+
+@media (max-width:640px){
+  .pick{grid-template-columns:1fr}
+  .wrap{margin-top:14px}
+  .form-tabs button{padding:8px 12px}
+  .panel{padding:16px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+
+<link rel="stylesheet" href="sidebar.css">
+<script src="api-auth.js"></script>
+<script src="session.js"></script>
+<script src="sidebar.js" defer></script>
+</head>
+
+<body data-has="0">
+
+<app-sidebar></app-sidebar>
+
+<div class="glass-header">
+  <div class="form-tabs">
+    <button class="active" data-tab="cpc" onclick="showTab(event,'cpc')"><i class="fa fa-file-circle-check"></i> CPC</button>
+    <button data-tab="cmgd" onclick="showTab(event,'cmgd')"><i class="fa fa-screwdriver-wrench"></i> CMGD</button>
+    <button data-tab="sfa" onclick="showTab(event,'sfa')"><i class="fa fa-flag-checkered"></i> SFA</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <div class="title">
+    <div class="ico"><i class="fa fa-file-invoice"></i></div>
+    <div>
+      <h2>Closing Indent</h2>
+      <p>CPC selepas indent tamat, CMGD +6 bulan, SFA +18 bulan</p>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="pick">
+      <div class="field">
+        <label for="unit">Unit</label>
+        <select id="unit" onchange="loadIndents()"></select>
+      </div>
+      <div class="field">
+        <label for="indent">Indent</label>
+        <select id="indent" onchange="loadData()"></select>
+      </div>
+    </div>
+  </div>
+
+  <div class="empty"><i class="fa fa-hand-pointer"></i><p>Pilih unit dan indent untuk mula proses closing.</p></div>
+
+  <div class="case">
+    <div class="stepper">
+      <button class="step active" data-tab="cpc" onclick="showTab(event,'cpc')"><div class="dot"><span>1</span></div><strong>CPC</strong><span class="st">-</span></button>
+      <button class="step" data-tab="cmgd" onclick="showTab(event,'cmgd')"><div class="dot"><span>2</span></div><strong>CMGD</strong><span class="st">-</span></button>
+      <button class="step" data-tab="sfa" onclick="showTab(event,'sfa')"><div class="dot"><span>3</span></div><strong>SFA</strong><span class="st">-</span></button>
+    </div>
+
+    <div id="cpcTab" class="panel">
+      <h3><i class="fa fa-circle-info"></i> Indent Status</h3>
+      <div id="indentEnd" class="status"></div>
+
+      <h3 style="margin-top:20px"><i class="fa fa-list-check"></i> CPC Checklist</h3>
+      <div class="checklist">
+        <label class="check"><input type="checkbox" id="c1"> Tracking Form</label>
+        <label class="check"><input type="checkbox" id="c2"> CPC Form</label>
+        <label class="check"><input type="checkbox" id="c3"> LPK</label>
+      </div>
+
+      <button id="btnCPC" class="btn primary" onclick="saveCPC()">Submit CPC</button>
+    </div>
+
+    <div id="cmgdTab" class="panel" style="display:none">
+      <h3><i class="fa fa-circle-info"></i> CMGD Status</h3>
+      <div id="cmgdStatus" class="status"></div>
+
+      <div class="stack">
+        <div class="grid">
+          <div class="field"><label for="cmgd">CMGD Date</label><input type="date" id="cmgd"></div>
+          <div class="field"><label for="defect">Defect Status</label>
+            <select id="defect"><option>Completed</option><option>Pending</option></select>
+          </div>
+        </div>
+        <div class="field"><label for="cmgdRemark">Remarks</label><textarea id="cmgdRemark" placeholder="Catatan (jika ada)"></textarea></div>
+      </div>
+
+      <button id="btnCMGD" class="btn primary" onclick="saveCMGD()">Submit CMGD</button>
+    </div>
+
+    <div id="sfaTab" class="panel" style="display:none">
+      <h3><i class="fa fa-circle-info"></i> SFA Status</h3>
+      <div id="sfaStatus" class="status"></div>
+
+      <div class="stack">
+        <div class="field"><label for="sfa">SFA Date</label><input type="date" id="sfa"></div>
+        <div class="grid">
+          <div class="field"><label for="final">Final Account</label><div class="rm"><span>RM</span><input type="number" id="final" step="any"></div></div>
+          <div class="field"><label for="retention">Retention</label><div class="rm"><span>RM</span><input type="number" id="retention" step="any"></div></div>
+          <div class="field"><label for="pg">PG Release</label><div class="rm"><span>RM</span><input type="number" id="pg" step="any"></div></div>
+        </div>
+        <div class="field"><label for="sfaRemark">Remarks</label><textarea id="sfaRemark" placeholder="Catatan (jika ada)"></textarea></div>
+      </div>
+
+      <button id="btnSFA" class="btn green" onclick="saveSFA()">CLOSE INDENT</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API_URL = "https://me-connect-api.mech-elec-ranhill.workers.dev";
+const headers = { "Content-Type": "application/json" };
+
+let indent = null;
+let currentClosing = null;
+
+function getEl(id){ return document.getElementById(id); }
+
+function formatDate(date){
+    if (!(date instanceof Date) || isNaN(date.getTime())) return "-";
+    return date.toLocaleDateString("en-GB", { day:"2-digit", month:"2-digit", year:"numeric" });
+}
+
+function addMonthsSafe(date, months){
+    const result = new Date(date);
+    const originalDay = result.getDate();
+    result.setMonth(result.getMonth() + months);
+    if (result.getDate() !== originalDay) result.setDate(0);
+    return result;
+}
+
+function isCpcDone(){
+    return !!currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED";
+}
+
+async function apiFetch(url, options = {}){
+    const config = { ...options, headers: { ...headers, ...(options.headers || {}) } };
+    const response = await fetch(url, config);
+    if (!response.ok) {
+        let errorText = "";
+        try { errorText = await response.text(); } catch (e) {}
+        throw new Error(`API Error ${response.status}: ${errorText || response.statusText}`);
+    }
+    return response;
+}
+
+async function upsertClosing(payload){
+    if (currentClosing && currentClosing.id) {
+        await apiFetch(
+            `${API_URL}/rest/v1/indent_closing?id=eq.${encodeURIComponent(currentClosing.id)}`,
+            { method: "PATCH", body: JSON.stringify(payload) }
+        );
+    } else {
+        const response = await apiFetch(`${API_URL}/rest/v1/indent_closing`, {
+            method: "POST",
+            body: JSON.stringify({ indent_id: indent.id, ...payload })
+        });
+        try {
+            const rows = await response.json();
+            if (Array.isArray(rows) && rows.length) currentClosing = rows[0];
+        } catch (e) { /* response kosong */ }
+    }
+}
+
+function showTab(event, type){
+    document.querySelectorAll("[data-tab]").forEach(el => {
+        el.classList.toggle("active", el.dataset.tab === type);
+    });
+    getEl("cpcTab").style.display  = type === "cpc"  ? "block" : "none";
+    getEl("cmgdTab").style.display = type === "cmgd" ? "block" : "none";
+    getEl("sfaTab").style.display  = type === "sfa"  ? "block" : "none";
+}
+
+async function loadUnits(){
+    try {
+        const response = await apiFetch(`${API_URL}/rest/v1/units?select=id,unit_name`);
+        const data = await response.json();
+        const unitSelect = getEl("unit");
+        unitSelect.innerHTML = '<option value="">Select Unit</option>';
+        if (!Array.isArray(data)) throw new Error("Invalid units response");
+
+        data.forEach(unit => {
+            const option = document.createElement("option");
+            option.value = unit.id;
+            option.textContent = unit.unit_name;
+            unitSelect.appendChild(option);
+        });
+
+        if (data.length > 0) {
+            unitSelect.value = data[0].id;
+            await loadIndents();
+        }
+    } catch (error) {
+        console.error("Error loading units:", error);
+        alert("Gagal mendapatkan Unit.\n\n" + error.message);
+    }
+}
+
+async function loadIndents(){
+    const unitId = getEl("unit").value;
+    const indentSelect = getEl("indent");
+    indentSelect.innerHTML = '<option value="">Loading...</option>';
+    resetClosingForm();
+
+    if (!unitId) {
+        indentSelect.innerHTML = '<option value="">Select Indent</option>';
+        return;
+    }
+
+    try {
+        const response = await apiFetch(
+            `${API_URL}/rest/v1/indents` +
+            `?unit_id=eq.${encodeURIComponent(unitId)}` +
+            `&select=id,indent_code,indent_name,indent_start,indent_end,indent_sum` +
+            `&order=indent_start.asc`
+        );
+        const data = await response.json();
+        indentSelect.innerHTML = '<option value="">Select Indent</option>';
+        if (!Array.isArray(data)) throw new Error("Invalid indent response");
+
+        data.forEach(item => {
+            const option = document.createElement("option");
+            option.value = item.id;
+            option.textContent = item.indent_code + (item.indent_name ? ` - ${item.indent_name}` : "");
+            indentSelect.appendChild(option);
+        });
+    } catch (error) {
+        console.error("Error loading indents:", error);
+        indentSelect.innerHTML = '<option value="">Unable to load indents</option>';
+        alert("Gagal mendapatkan Indent.\n\n" + error.message);
+    }
+}
+
+function resetClosingForm(){
+    indent = null;
+    currentClosing = null;
+
+    getEl("indentEnd").innerHTML = "";
+    getEl("cmgdStatus").innerHTML = "";
+    getEl("sfaStatus").innerHTML = "";
+
+    getEl("cmgd").value = "";
+    getEl("defect").value = "Completed";
+    getEl("cmgdRemark").value = "";
+
+    getEl("sfa").value = "";
+    getEl("final").value = "";
+    getEl("retention").value = "";
+    getEl("pg").value = "";
+    getEl("sfaRemark").value = "";
+
+    getEl("c1").checked = false;
+    getEl("c2").checked = false;
+    getEl("c3").checked = false;
+
+    getEl("btnCPC").style.display = "none";
+    getEl("btnCMGD").style.display = "none";
+    getEl("btnSFA").style.display = "none";
+}
+
+async function loadData(){
+    const indentId = getEl("indent").value;
+    resetClosingForm();
+    if (!indentId) return;
+
+    try {
+        const indentResponse = await apiFetch(
+            `${API_URL}/rest/v1/indents?id=eq.${encodeURIComponent(indentId)}&select=*`
+        );
+        const indentRows = await indentResponse.json();
+        if (!Array.isArray(indentRows) || !indentRows.length) throw new Error("Indent tidak dijumpai.");
+        indent = indentRows[0];
+
+        try {
+            const closingResponse = await apiFetch(
+                `${API_URL}/rest/v1/indent_closing?indent_id=eq.${encodeURIComponent(indent.id)}&select=*`
+            );
+            const closingRows = await closingResponse.json();
+            currentClosing = Array.isArray(closingRows) && closingRows.length ? closingRows[0] : null;
+        } catch (closingError) {
+            console.warn("Unable to load indent closing record:", closingError);
+            currentClosing = null;
+        }
+
+        const indentEnd = indent.indent_end ? new Date(indent.indent_end) : null;
+        if (!indentEnd || isNaN(indentEnd.getTime())) {
+            const msg = "⚠ Tarikh tamat indent belum ditetapkan<br><small>Isi Indent End di borang indent dahulu</small>";
+            getEl("indentEnd").innerHTML = msg;
+            getEl("cmgdStatus").innerHTML = msg;
+            getEl("sfaStatus").innerHTML = msg;
+            return;
+        }
+
+        const today = new Date();
+
+        const cpcEligible = today >= indentEnd;
+        const cmgdDate = addMonthsSafe(indentEnd, 6);
+        const cmgdEligible = today >= cmgdDate;
+        const sfaDate = addMonthsSafe(indentEnd, 18);
+        const sfaEligible = today >= sfaDate;
+        const cpcDone = isCpcDone();
+
+        /* ---- CPC ---- */
+        if (currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED") {
+            getEl("indentEnd").innerHTML = "✅ CPC COMPLETED";
+            getEl("btnCPC").style.display = "none";
+        } else if (cpcEligible) {
+            getEl("indentEnd").innerHTML =
+                "✅ Eligible for CPC<br>" + `<small>Indent ended: ${formatDate(indentEnd)}</small>`;
+            getEl("btnCPC").style.display = "flex";
+        } else {
+            getEl("indentEnd").innerHTML = "⏳ Indent ends: " + formatDate(indentEnd);
+            getEl("btnCPC").style.display = "none";
+        }
+
+        /* ---- CMGD ---- */
+        if (currentClosing && currentClosing.cmgd_date) {
+            getEl("cmgdStatus").innerHTML =
+                "✅ CMGD COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.cmgd_date))}</small>`;
+            getEl("cmgd").value = String(currentClosing.cmgd_date).substring(0, 10);
+            if (currentClosing.defect_status) getEl("defect").value = currentClosing.defect_status;
+            if (currentClosing.cmgd_remarks) getEl("cmgdRemark").value = currentClosing.cmgd_remarks;
+            getEl("btnCMGD").style.display = "none";
+        } else if (!cpcDone) {
+            getEl("cmgdStatus").innerHTML =
+                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>CMGD hanya boleh dibuat selepas CPC selesai</small>";
+            getEl("btnCMGD").style.display = "none";
+        } else if (cmgdEligible) {
+            getEl("cmgdStatus").innerHTML =
+                "✅ Eligible for CMGD<br>" + `<small>Eligible date: ${formatDate(cmgdDate)}</small>`;
+            getEl("btnCMGD").style.display = "flex";
+            getEl("cmgd").value = cmgdDate.toISOString().substring(0, 10);
+        } else {
+            getEl("cmgdStatus").innerHTML = "⏳ Available after: " + formatDate(cmgdDate);
+            getEl("btnCMGD").style.display = "none";
+        }
+
+        /* ---- SFA ---- */
+        if (currentClosing && currentClosing.sfa_date) {
+            getEl("sfaStatus").innerHTML =
+                "✅ SFA COMPLETED<br>" + `<small>Date: ${formatDate(new Date(currentClosing.sfa_date))}</small>`;
+            getEl("sfa").value = String(currentClosing.sfa_date).substring(0, 10);
+            if (currentClosing.final_account != null) getEl("final").value = currentClosing.final_account;
+            if (currentClosing.retention_release != null) getEl("retention").value = currentClosing.retention_release;
+            if (currentClosing.pg_release != null) getEl("pg").value = currentClosing.pg_release;
+            if (currentClosing.sfa_remarks) getEl("sfaRemark").value = currentClosing.sfa_remarks;
+            getEl("btnSFA").style.display = "none";
+        } else if (!cpcDone) {
+            getEl("sfaStatus").innerHTML =
+                "🔒 CPC mesti disiapkan dahulu<br>" + "<small>SFA hanya boleh dibuat selepas CPC selesai</small>";
+            getEl("btnSFA").style.display = "none";
+        } else if (sfaEligible) {
+            getEl("sfaStatus").innerHTML =
+                "✅ Eligible for SFA<br>" + `<small>Eligible date: ${formatDate(sfaDate)}</small>`;
+            getEl("btnSFA").style.display = "flex";
+            getEl("sfa").value = sfaDate.toISOString().substring(0, 10);
+        } else {
+            getEl("sfaStatus").innerHTML = "⏳ Available after: " + formatDate(sfaDate);
+            getEl("btnSFA").style.display = "none";
+        }
+    } catch (error) {
+        console.error("Error loading indent data:", error);
+        alert("Gagal mendapatkan data indent.\n\n" + error.message);
+    }
+}
+
+async function saveCPC(){
+    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+
+    if (!getEl("c1").checked || !getEl("c2").checked || !getEl("c3").checked) {
+        alert("Sila lengkapkan semua CPC checklist.");
+        return;
+    }
+    if (new Date() < new Date(indent.indent_end)) {
+        alert("Indent masih belum tamat. CPC belum boleh dibuat.");
+        return;
+    }
+
+    const button = getEl("btnCPC");
+    button.disabled = true;
+    button.innerText = "Saving...";
+
+    try {
+        await upsertClosing({ cpc_status: "COMPLETED" });
+        alert("CPC saved successfully.");
+        await loadData();
+    } catch (error) {
+        console.error("Error saving CPC:", error);
+        alert("Gagal save CPC.\n\n" + error.message);
+    } finally {
+        button.disabled = false;
+        button.innerText = "Submit CPC";
+    }
+}
+
+async function saveCMGD(){
+    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+
+    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum CMGD."); return; }
+
+    const cmgdDateValue = getEl("cmgd").value;
+    if (!cmgdDateValue) { alert("Sila masukkan CMGD Date."); return; }
+
+    const eligibleDate = addMonthsSafe(new Date(indent.indent_end), 6);
+    const selectedDate = new Date(cmgdDateValue);
+
+    if (new Date() < eligibleDate) {
+        alert("CMGD belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        return;
+    }
+    if (selectedDate < eligibleDate) {
+        alert("CMGD Date tidak boleh sebelum " + formatDate(eligibleDate));
+        return;
+    }
+
+    const button = getEl("btnCMGD");
+    button.disabled = true;
+    button.innerText = "Saving...";
+
+    try {
+        await upsertClosing({
+            cmgd_date: cmgdDateValue,
+            defect_status: getEl("defect").value,
+            cmgd_remarks: getEl("cmgdRemark").value
+        });
+        alert("CMGD saved successfully.");
+        await loadData();
+    } catch (error) {
+        console.error("Error saving CMGD:", error);
+        alert("Gagal save CMGD.\n\n" + error.message);
+    } finally {
+        button.disabled = false;
+        button.innerText = "Submit CMGD";
+    }
+}
+
+async function saveSFA(){
+    if (!indent) { alert("Sila pilih indent dahulu."); return; }
+
+    if (!isCpcDone()) { alert("CPC mesti disiapkan dahulu sebelum SFA."); return; }
+
+    const sfaDateValue = getEl("sfa").value;
+    if (!sfaDateValue) { alert("Sila masukkan SFA Date."); return; }
+
+    /* eligible: indent end + 18 bulan */
+    const eligibleDate = addMonthsSafe(new Date(indent.indent_end), 18);
+    const selectedDate = new Date(sfaDateValue);
+
+    if (new Date() < eligibleDate) {
+        alert("SFA belum eligible.\n\nAvailable after: " + formatDate(eligibleDate));
+        return;
+    }
+    if (selectedDate < eligibleDate) {
+        alert("SFA Date tidak boleh sebelum " + formatDate(eligibleDate));
+        return;
+    }
+    if (!confirm("Adakah anda pasti mahu CLOSE INDENT ini?")) return;
+
+    const button = getEl("btnSFA");
+    button.disabled = true;
+    button.innerText = "Closing...";
+
+    const numOrNull = id => getEl(id).value === "" ? null : Number(getEl(id).value);
+
+    try {
+        await upsertClosing({
+            sfa_date: sfaDateValue,
+            final_account: numOrNull("final"),
+            retention_release: numOrNull("retention"),
+            pg_release: numOrNull("pg"),
+            sfa_remarks: getEl("sfaRemark").value,
+            status: "CLOSED"
+        });
+        alert("Indent Closed Successfully.");
+        await loadData();
+    } catch (error) {
+        console.error("Error closing indent:", error);
+        alert("Gagal close indent.\n\n" + error.message);
+    } finally {
+        button.disabled = false;
+        button.innerText = "CLOSE INDENT";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => { loadUnits(); });
+
+(function(){
+    const map = [["indentEnd","cpc"], ["cmgdStatus","cmgd"], ["sfaStatus","sfa"]];
+    const label = { done:"Selesai", eligible:"Layak", waiting:"Menunggu", idle:"-" };
+
+    function stateOf(text){
+        text = (text || "").trim();
+        if (!text) return "idle";
+        if (/COMPLETED/i.test(text)) return "done";
+        if (/Eligible/i.test(text)) return "eligible";
+        return "waiting";
+    }
+
+    function sync(){
+        map.forEach(([id, tab]) => {
+            const st = stateOf(getEl(id).textContent);
+            getEl(id).dataset.state = st;
+            document.querySelectorAll(`[data-tab="${tab}"]`).forEach(el => {
+                el.dataset.state = st;
+                const s = el.querySelector(".st");
+                if (s) s.textContent = label[st];
+            });
+        });
+        document.body.dataset.has = getEl("indent").value ? "1" : "0";
+    }
+
+    const obs = new MutationObserver(sync);
+    map.forEach(([id]) => obs.observe(getEl(id), { childList:true, characterData:true, subtree:true }));
+    obs.observe(getEl("indent"), { childList:true });
+    getEl("indent").addEventListener("change", sync);
+    sync();
+})();
+</script>
+</body>
+</html>
