@@ -194,7 +194,6 @@ body[data-has="0"] .case{display:none !important}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none !important}}
 
-/* ---- PDF upload (CPC / CMGD / SFA) ---- */
 .upl{margin-top:16px}
 .upl label{display:block;margin-bottom:6px;font-size:12px;font-weight:700;color:var(--muted)}
 .upl label i{color:var(--blue);margin-right:4px}
@@ -358,7 +357,6 @@ function isCpcDone(){
     return !!currentClosing && String(currentClosing.cpc_status || "").toUpperCase() === "COMPLETED";
 }
 
-/* ===== PDF upload helpers (CPC / CMGD / SFA) ===== */
 const DOC_MAX_BYTES = 25 * 1024 * 1024;
 const DOC_KEYS = {
     cpc:  { col: "cpc_pdf_url",  label: "CPC",  btn: "btnCPC"  },
@@ -366,7 +364,6 @@ const DOC_KEYS = {
     sfa:  { col: "sfa_pdf_url",  label: "SFA",  btn: "btnSFA"  }
 };
 
-/* uploader.js memanggil showAppToast(); halaman ini tiada toast, jadi guna alert. */
 function showAppToast(message){ alert(message); }
 
 function safeDocUrl(url){
@@ -383,13 +380,6 @@ function docLinkHtml(url, label){
     return "<br>" + a.outerHTML;
 }
 
-/* Nama fail: huruf/nombor/-/_ sahaja supaya lulus FILENAME_PATTERN di worker */
-function docWorkId(kind){
-    const code = String((contract && contract.contract_code) || "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-    return `${DOC_KEYS[kind].label}-${code || contract.id}`;
-}
-
-/* Papar medan upload hanya bila butang submit tab itu kelihatan */
 function syncUploadFields(){
     Object.keys(DOC_KEYS).forEach(k => {
         const box = getEl(k + "Upl");
@@ -407,7 +397,6 @@ function resetUploadFields(){
     });
 }
 
-/* Semak fail, muat naik ke R2, pulangkan URL (atau null jika gagal) */
 async function uploadDoc(kind){
     const k = DOC_KEYS[kind];
     const input = getEl(kind + "File");
@@ -417,7 +406,11 @@ async function uploadDoc(kind){
     if (file.size > DOC_MAX_BYTES) { alert("File is too large (maximum 25 MB)."); return null; }
 
     getEl(kind + "PdfUrl").value = "";
-    await uploadQuotationToR2(kind + "File", docWorkId(kind), "", kind + "UplSt", kind + "PdfUrl");
+    await uploadPdfToR2({
+        fileInputId: kind + "File", unitId: contract.unit_id, type: "contracts",
+        code: contract.contract_code, kind: "closings", filename: k.label + ".pdf",
+        statusDivId: kind + "UplSt", hiddenUrlInputId: kind + "PdfUrl"
+    });
     const url = safeDocUrl(getEl(kind + "PdfUrl").value);
     if (!url) { alert(`Upload of ${k.label} document failed. Nothing was saved.`); return null; }
     return url;
