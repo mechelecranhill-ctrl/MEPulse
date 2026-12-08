@@ -1459,7 +1459,8 @@
                     console.error('Gagal proses cop DITERIMA:', stampErr);
                 }
 
-                await uploadQuotationToR2('tq_pdf_file', primaryWorkId, unitText, 'tq_upload_status', 'tq_pdf_url');
+                await uploadQuotationToR2('tq_pdf_file', primaryWorkId, unitText, 'tq_upload_status', 'tq_pdf_url',
+                    { unitId: unitSelect.value, code: (contractOpt ? contractOpt.textContent : '').trim() });
 
                 const generatedPdfUrl = document.getElementById('tq_pdf_url').value;
                 if(!generatedPdfUrl) {
@@ -2315,18 +2316,9 @@
 
                 if (rec.pdf_url) {
                     try {
-                        const workerBaseUrl = "https://uploader.mech-elec-ranhill.workers.dev";
-                        let objectKey = rec.pdf_url;
-                        if (objectKey.startsWith(workerBaseUrl)) {
-                            objectKey = objectKey.substring(workerBaseUrl.length + 1);
-                        }
-
-                        const delRes = await fetch(`${workerBaseUrl}/delete?filename=${encodeURIComponent(objectKey)}`, {
-                            method: 'DELETE',
-                            headers: { 'Authorization': 'Bearer ' + (localStorage.getItem('me_token') || '') }
-                        });
-                        if (!delRes.ok) {
-                            console.warn(`R2 delete returned HTTP ${delRes.status} for "${objectKey}".`);
+                        const deleted = await r2DeleteByUrl(rec.pdf_url);
+                        if (!deleted) {
+                            console.warn(`R2 delete failed for "${rec.pdf_url}".`);
                         }
                     } catch (r2Err) {
                         console.error('Failed to delete file from Cloudflare R2:', r2Err);
