@@ -446,6 +446,10 @@
             min-width: 0;
         }
 
+        .usage-embed .u-step.u-has-doc { cursor: pointer; }
+        .usage-embed .u-step.u-has-doc:hover .u-dot { transform: scale(1.08); box-shadow: 0 4px 10px rgba(11,61,145,.25); }
+        .usage-embed .u-step.u-has-doc span i { margin-left: 3px; font-size: 9px; color: #dc2626; }
+
         .usage-embed .u-step {
             display: flex;
             flex-direction: column;
@@ -1137,14 +1141,14 @@
         try {
             const ids = list.map(c => encodeURIComponent(c.id)).join(',');
             const r = await fetch(
-                `${API_URL}/rest/v1/contract_closing?contract_id=in.(${ids})&select=contract_id,cpc_status,cmgd_date,sfa_date,status`,
+                `${API_URL}/rest/v1/indent_closing?indent_id=in.(${ids})&select=indent_id,cpc_status,cmgd_date,sfa_date,status`,
                 { headers }
             );
             if (!r.ok) throw new Error(`Closing HTTP ${r.status}`);
             const rows = await r.json();
             (Array.isArray(rows) ? rows : []).forEach(row => {
-                if (row && row.contract_id != null) {
-                    map[row.contract_id] = row;
+                if (row && row.indent_id != null) {
+                    map[row.indent_id] = row;
                 }
             });
         } catch (e) {
@@ -1301,7 +1305,7 @@
         if (!indentId) return null;
         try {
             const rc = await fetch(
-                `${API_URL}/rest/v1/contract_closing?contract_id=eq.${encodeURIComponent(indentId)}&select=cpc_status,cmgd_date,sfa_date,status`,
+                `${API_URL}/rest/v1/indent_closing?indent_id=eq.${encodeURIComponent(indentId)}&select=cpc_status,cmgd_date,sfa_date,status,cpc_pdf_url,cmgd_pdf_url,sfa_pdf_url`,
                 { headers }
             );
             if (!rc.ok) return null;
@@ -1580,6 +1584,35 @@
 
         if (sfaDone) setDone('sfa');
         else if (cmgdDone && valid && today >= addMonths(endDate, 18)) setCur('sfa');
+
+        [['cpc', 'CPC', closing && closing.cpc_pdf_url, cpcDone],
+         ['cmgd', 'CMGD', closing && closing.cmgd_pdf_url, cmgdDone],
+         ['sfa', 'SFA', closing && closing.sfa_pdf_url, sfaDone]].forEach(([k, label, url, done]) => {
+            const node = nodes[k];
+            if (!node) return;
+            const span = node.querySelector('span');
+            const safeUrl = /^https:\/\//i.test(String(url || '')) ? String(url) : '';
+            node.classList.remove('u-has-doc');
+            node.onclick = null;
+            node.onkeydown = null;
+            node.removeAttribute('role');
+            node.removeAttribute('tabindex');
+            node.title = '';
+            if (span) span.textContent = label;
+            if (!done) return;
+            if (safeUrl) {
+                node.classList.add('u-has-doc');
+                node.setAttribute('role', 'link');
+                node.tabIndex = 0;
+                node.title = 'View ' + label + ' document';
+                if (span) span.innerHTML = label + ' <i class="fa fa-file-pdf"></i>';
+                const open = ev => { ev.stopPropagation(); window.open(safeUrl, '_blank', 'noopener'); };
+                node.onclick = open;
+                node.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(ev); } };
+            } else {
+                node.title = label + ': no document uploaded';
+            }
+        });
     }
 </script>
 </body>
