@@ -201,6 +201,26 @@ body[data-has="0"] .case{display:none !important}
 .upl .upl-st{margin-top:6px;font-size:12px;font-weight:700}
 .upl-hide{display:none}
 .doc-link{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-weight:700;color:inherit;text-decoration:underline}
+
+/* ===== App toast (replaces browser alert / confirm) ===== */
+#appToastContainer{position:fixed;top:calc(20px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:100000;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:90%;max-width:380px}
+.app-toast{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;background:#111827;color:#fff;font-size:13px;font-weight:600;line-height:1.4;padding:12px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(-14px);transition:opacity .25s ease,transform .25s ease}
+.app-toast.show{opacity:1;transform:translateY(0)}
+.app-toast.success{background:#059669}
+.app-toast.error{background:#dc2626}
+.app-toast.warn{background:#b45309}
+.app-toast.info{background:#1f2937}
+.app-toast i{font-size:16px;flex-shrink:0;margin-top:1px}
+.app-toast span{white-space:pre-line;word-break:break-word}
+.app-toast.choice{flex-direction:column;align-items:stretch;gap:10px}
+.app-toast .t-head{display:flex;align-items:flex-start;gap:10px}
+.app-toast .t-title{font-weight:700;flex:1;white-space:pre-line;word-break:break-word}
+.app-toast .t-actions{display:flex;flex-direction:column;gap:6px}
+.app-toast .t-btn{border:0;border-radius:10px;padding:9px 12px;font-size:12px;font-weight:700;color:#fff;cursor:pointer;text-align:center}
+.app-toast .t-btn i{margin-right:6px;font-size:12px;margin-top:0}
+.app-toast .t-btn.white{background:#fff;color:#111827}
+.app-toast .t-btn.gray{background:rgba(255,255,255,.2)}
+.app-toast .t-btn:hover{filter:brightness(1.1)}
 </style>
 
 <link rel="stylesheet" href="sidebar.css">
@@ -211,6 +231,7 @@ body[data-has="0"] .case{display:none !important}
 </head>
 
 <body data-has="0">
+<div id="appToastContainer"></div>
 
 <app-sidebar></app-sidebar>
 
@@ -364,7 +385,86 @@ const DOC_KEYS = {
     sfa:  { col: "sfa_pdf_url",  label: "SFA",  btn: "btnSFA"  }
 };
 
-function showAppToast(message){ alert(message); }
+/* ===== App toast (replaces browser alert / confirm) ===== */
+const _TOAST_ICONS = { error: "fa-circle-xmark", warn: "fa-triangle-exclamation", info: "fa-circle-info", success: "fa-circle-check" };
+
+function showAppToast(message, type = "success", duration = null){
+    const container = document.getElementById("appToastContainer");
+    if (!container) { console.log(message); return null; }
+    if (duration === null) duration = (type === "error" || type === "warn") ? 5000 : 3200;
+
+    const toast = document.createElement("div");
+    toast.className = "app-toast " + type;
+    const ic = document.createElement("i");
+    ic.className = "fa-solid " + (_TOAST_ICONS[type] || _TOAST_ICONS.success);
+    const txt = document.createElement("span");
+    txt.textContent = String(message);
+    toast.append(ic, txt);
+
+    container.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add("show"));
+    if (duration > 0) {
+        setTimeout(() => {
+            toast.classList.remove("show");
+            setTimeout(() => toast.remove(), 250);
+        }, duration);
+    }
+    return toast;
+}
+
+let _appConfirmOpen = false;
+function appConfirm(message, { confirmText = "Confirm", cancelText = "Cancel", danger = false } = {}){
+    return new Promise(resolve => {
+        const container = document.getElementById("appToastContainer");
+        if (!container || _appConfirmOpen) { resolve(false); return; }
+        _appConfirmOpen = true;
+
+        const toast = document.createElement("div");
+        toast.className = "app-toast choice " + (danger ? "error" : "warn");
+
+        const head = document.createElement("div");
+        head.className = "t-head";
+        const ic = document.createElement("i");
+        ic.className = "fa-solid " + (danger ? _TOAST_ICONS.error : _TOAST_ICONS.warn);
+        const ttl = document.createElement("div");
+        ttl.className = "t-title";
+        ttl.textContent = String(message);
+        head.append(ic, ttl);
+        toast.appendChild(head);
+
+        let done = false;
+        const finish = result => {
+            if (done) return;
+            done = true;
+            _appConfirmOpen = false;
+            toast.classList.remove("show");
+            setTimeout(() => toast.remove(), 250);
+            resolve(result);
+        };
+
+        const actions = document.createElement("div");
+        actions.className = "t-actions";
+        const okBtn = document.createElement("button");
+        okBtn.type = "button";
+        okBtn.className = "t-btn white";
+        okBtn.innerHTML = '<i class="fa-solid fa-check"></i><span></span>';
+        okBtn.querySelector("span").textContent = confirmText;
+        okBtn.addEventListener("click", () => finish(true));
+        const noBtn = document.createElement("button");
+        noBtn.type = "button";
+        noBtn.className = "t-btn gray";
+        noBtn.textContent = cancelText;
+        noBtn.addEventListener("click", () => finish(false));
+        actions.append(okBtn, noBtn);
+        toast.appendChild(actions);
+
+        container.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add("show"));
+    });
+}
+window.showAppToast = showAppToast;
+window.appConfirm = appConfirm;
+
 
 function safeDocUrl(url){
     return /^https:\/\//i.test(String(url || "")) ? String(url) : "";
@@ -401,9 +501,9 @@ async function uploadDoc(kind){
     const k = DOC_KEYS[kind];
     const input = getEl(kind + "File");
     const file = input.files && input.files[0];
-    if (!file) { alert(`Please select the ${k.label} PDF document.`); return null; }
-    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { alert("Only PDF files are allowed."); return null; }
-    if (file.size > DOC_MAX_BYTES) { alert("File is too large (maximum 25 MB)."); return null; }
+    if (!file) { showAppToast(`Please select the ${k.label} PDF document.`, "error"); return null; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { showAppToast("Only PDF files are allowed.", "error"); return null; }
+    if (file.size > DOC_MAX_BYTES) { showAppToast("File is too large (maximum 25 MB).", "error"); return null; }
 
     getEl(kind + "PdfUrl").value = "";
     await uploadPdfToR2({
@@ -412,7 +512,7 @@ async function uploadDoc(kind){
         statusDivId: kind + "UplSt", hiddenUrlInputId: kind + "PdfUrl"
     });
     const url = safeDocUrl(getEl(kind + "PdfUrl").value);
-    if (!url) { alert(`Upload of ${k.label} document failed. Nothing was saved.`); return null; }
+    if (!url) { showAppToast(`Upload of ${k.label} document failed. Nothing was saved.`, "error"); return null; }
     return url;
 }
 
@@ -476,7 +576,7 @@ async function loadUnits(){
         }
     } catch (error) {
         console.error("Error loading units:", error);
-        alert("Failed to load units.\n\n" + error.message);
+        showAppToast("Failed to load units.\n\n" + error.message, "error");
     }
 }
 
@@ -515,7 +615,7 @@ async function loadContracts(){
     } catch (error) {
         console.error("Error loading contracts:", error);
         contractSelect.innerHTML = '<option value="">Unable to load contracts</option>';
-        alert("Failed to load contracts.\n\n" + error.message);
+        showAppToast("Failed to load contracts.\n\n" + error.message, "error");
     }
 }
 
@@ -645,23 +745,23 @@ async function loadData(){
         syncUploadFields();
     } catch (error) {
         console.error("Error loading contract data:", error);
-        alert("Failed to load contract data.\n\n" + error.message);
+        showAppToast("Failed to load contract data.\n\n" + error.message, "error");
     }
 }
 
 async function saveCPC(){
-    if (!contract) { alert("Please select a contract first."); return; }
+    if (!contract) { showAppToast("Please select a contract first.", "error"); return; }
 
     if (!getEl("c1").checked || !getEl("c2").checked || !getEl("c3").checked) {
-        alert("Please complete all items in the CPC checklist.");
+        showAppToast("Please complete all items in the CPC checklist.", "error");
         return;
     }
     if (new Date() < new Date(contract.contract_end)) {
-        alert("The contract has not ended yet. CPC cannot be submitted.");
+        showAppToast("The contract has not ended yet. CPC cannot be submitted.", "error");
         return;
     }
 
-    if (!getEl("cpcFile").files.length) { alert("Please upload the CPC document (PDF)."); return; }
+    if (!getEl("cpcFile").files.length) { showAppToast("Please upload the CPC document (PDF).", "error"); return; }
 
     const button = getEl("btnCPC");
     button.disabled = true;
@@ -672,11 +772,11 @@ async function saveCPC(){
         if (!pdfUrl) return;
         button.innerText = "Saving...";
         await upsertClosing({ cpc_status: "COMPLETED", cpc_pdf_url: pdfUrl });
-        alert("CPC saved successfully.");
+        showAppToast("CPC saved successfully.", "success");
         await loadData();
     } catch (error) {
         console.error("Error saving CPC:", error);
-        alert("Failed to save CPC.\n\n" + error.message);
+        showAppToast("Failed to save CPC.\n\n" + error.message, "error");
     } finally {
         button.disabled = false;
         button.innerText = "Submit CPC";
@@ -684,26 +784,26 @@ async function saveCPC(){
 }
 
 async function saveCMGD(){
-    if (!contract) { alert("Please select a contract first."); return; }
+    if (!contract) { showAppToast("Please select a contract first.", "error"); return; }
 
-    if (!isCpcDone()) { alert("CPC must be completed before submitting CMGD."); return; }
+    if (!isCpcDone()) { showAppToast("CPC must be completed before submitting CMGD.", "error"); return; }
 
     const cmgdDateValue = getEl("cmgd").value;
-    if (!cmgdDateValue) { alert("Please enter the CMGD Date."); return; }
+    if (!cmgdDateValue) { showAppToast("Please enter the CMGD Date.", "error"); return; }
 
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 6);
     const selectedDate = new Date(cmgdDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("Not yet eligible for CMGD.\n\nAvailable after: " + formatDate(eligibleDate));
+        showAppToast("Not yet eligible for CMGD.\n\nAvailable after: " + formatDate(eligibleDate), "warn");
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("CMGD Date cannot be earlier than " + formatDate(eligibleDate));
+        showAppToast("CMGD Date cannot be earlier than " + formatDate(eligibleDate), "error");
         return;
     }
 
-    if (!getEl("cmgdFile").files.length) { alert("Please upload the CMGD document (PDF)."); return; }
+    if (!getEl("cmgdFile").files.length) { showAppToast("Please upload the CMGD document (PDF).", "error"); return; }
 
     const button = getEl("btnCMGD");
     button.disabled = true;
@@ -719,11 +819,11 @@ async function saveCMGD(){
             defect_status: getEl("defect").value,
             cmgd_remarks: getEl("cmgdRemark").value
         });
-        alert("CMGD saved successfully.");
+        showAppToast("CMGD saved successfully.", "success");
         await loadData();
     } catch (error) {
         console.error("Error saving CMGD:", error);
-        alert("Failed to save CMGD.\n\n" + error.message);
+        showAppToast("Failed to save CMGD.\n\n" + error.message, "error");
     } finally {
         button.disabled = false;
         button.innerText = "Submit CMGD";
@@ -731,26 +831,26 @@ async function saveCMGD(){
 }
 
 async function saveSFA(){
-    if (!contract) { alert("Please select a contract first."); return; }
+    if (!contract) { showAppToast("Please select a contract first.", "error"); return; }
 
-    if (!isCpcDone()) { alert("CPC must be completed before submitting SFA."); return; }
+    if (!isCpcDone()) { showAppToast("CPC must be completed before submitting SFA.", "error"); return; }
 
     const sfaDateValue = getEl("sfa").value;
-    if (!sfaDateValue) { alert("Please enter the SFA Date."); return; }
+    if (!sfaDateValue) { showAppToast("Please enter the SFA Date.", "error"); return; }
 
     const eligibleDate = addMonthsSafe(new Date(contract.contract_end), 18);
     const selectedDate = new Date(sfaDateValue);
 
     if (new Date() < eligibleDate) {
-        alert("Not yet eligible for SFA.\n\nAvailable after: " + formatDate(eligibleDate));
+        showAppToast("Not yet eligible for SFA.\n\nAvailable after: " + formatDate(eligibleDate), "warn");
         return;
     }
     if (selectedDate < eligibleDate) {
-        alert("SFA Date cannot be earlier than " + formatDate(eligibleDate));
+        showAppToast("SFA Date cannot be earlier than " + formatDate(eligibleDate), "error");
         return;
     }
-    if (!getEl("sfaFile").files.length) { alert("Please upload the SFA document (PDF)."); return; }
-    if (!confirm("Are you sure you want to CLOSE this contract?")) return;
+    if (!getEl("sfaFile").files.length) { showAppToast("Please upload the SFA document (PDF).", "error"); return; }
+    if (!(await appConfirm("Are you sure you want to CLOSE this contract?", { confirmText: "Close Contract", cancelText: "Cancel", danger: true }))) return;
 
     const button = getEl("btnSFA");
     button.disabled = true;
@@ -771,11 +871,11 @@ async function saveSFA(){
             sfa_remarks: getEl("sfaRemark").value,
             status: "CLOSED"
         });
-        alert("Contract closed successfully.");
+        showAppToast("Contract closed successfully.", "success");
         await loadData();
     } catch (error) {
         console.error("Error closing contract:", error);
-        alert("Failed to close contract.\n\n" + error.message);
+        showAppToast("Failed to close contract.\n\n" + error.message, "error");
     } finally {
         button.disabled = false;
         button.innerText = "CLOSE CONTRACT";
