@@ -400,27 +400,30 @@
             </div>
             <div>
                 <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">Upload Document (PDF)</label>
-                <div id="tq_dropzone" onclick="document.getElementById('tq_pdf_file').click()" class="border-2 border-dashed border-gray-300 rounded-xl p-4 text-center transition-all cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/30">
-                    <input type="file" id="tq_pdf_file" accept="application/pdf" required class="hidden">
+                <input type="file" id="tq_pdf_file" accept="application/pdf" multiple class="hidden">
 
+                <div id="tq_dropzone" onclick="document.getElementById('tq_pdf_file').click()" class="border-2 border-dashed border-gray-300 rounded-xl p-4 text-center transition-all cursor-pointer hover:border-emerald-400 hover:bg-emerald-50/30">
                     <div id="tq_file_empty_state">
                         <i class="fa-solid fa-file-arrow-up text-2xl text-gray-300 mb-1.5 block"></i>
                         <p class="text-xs font-bold text-emerald-600">Select PDF Files</p>
-                        <p class="text-[10px] text-gray-400 mt-0.5">or drag & drop the files</p>
+                        <p class="text-[10px] text-gray-400 mt-0.5">or drag & drop the files (multiple files will be compiled into one PDF)</p>
                     </div>
+                </div>
 
-                    <div id="tq_file_preview" class="hidden items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 text-left">
-                        <div class="flex items-center gap-2 min-w-0">
-                            <i class="fa-solid fa-file-pdf text-red-500 text-lg flex-shrink-0"></i>
-                            <div class="min-w-0">
-                                <p id="tq_file_name" class="text-xs font-bold text-gray-800 truncate"></p>
-                                <p id="tq_file_size" class="text-[10px] text-gray-400"></p>
-                            </div>
+                <div id="tq_file_list_wrap" class="hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <p id="tq_file_summary" class="text-[10px] font-bold text-gray-500"></p>
+                        <div class="flex items-center gap-3">
+                            <button type="button" onclick="document.getElementById('tq_pdf_file').click()" class="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 cursor-pointer">
+                                <i class="fa-solid fa-plus"></i> Add PDF
+                            </button>
+                            <button type="button" onclick="clearSelectedFile()" class="text-[11px] font-bold text-gray-400 hover:text-red-500 cursor-pointer">
+                                Clear all
+                            </button>
                         </div>
-                        <button type="button" onclick="event.stopPropagation(); clearSelectedFile()" class="text-gray-400 hover:text-red-500 flex-shrink-0 cursor-pointer" title="Remove file">
-                            <i class="fa-solid fa-xmark"></i>
-                        </button>
                     </div>
+                    <ul id="tq_file_list" class="space-y-1.5 max-h-56 overflow-y-auto"></ul>
+                    <p class="text-[10px] text-gray-400 mt-1.5">Drag a row or use the arrows to reorder. The final PDF follows this order.</p>
                 </div>
             </div>
             <input type="hidden" id="tq_pdf_url">
@@ -1227,13 +1230,168 @@
             return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
         }
 
-        function showFilePreview(file) {
-            document.getElementById('tq_file_name').textContent = file.name;
-            document.getElementById('tq_file_size').textContent = formatFileSize(file.size);
-            document.getElementById('tq_file_empty_state').classList.add('hidden');
-            const preview = document.getElementById('tq_file_preview');
-            preview.classList.remove('hidden');
-            preview.classList.add('flex');
+        // ===== PDF COMPILER (quotation upload) =====
+        let tqSelectedFiles = [];   // [{ file, pages }] in compile order
+        let tqDragIndex = null;
+
+        function tqFileKey(f) { return `${f.name}|${f.size}|${f.lastModified}`; }
+
+        function tqEsc(s) {
+            return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+        }
+
+        function tqSyncInputFiles() {
+            const input = document.getElementById('tq_pdf_file');
+            const dt = new DataTransfer();
+            tqSelectedFiles.forEach(item => dt.items.add(item.file));
+            input.files = dt.files;
+        }
+
+        async function tqAddFiles(fileList) {
+            const incoming = Array.from(fileList || []);
+            if (!incoming.length) return;
+
+            for (const f of incoming) {
+                const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+                if (!isPdf) { showAppToast(`${f.name} is not a PDF, skipped.`, 'error'); continue; }
+                if (tqSelectedFiles.some(x => tqFileKey(x.file) === tqFileKey(f))) {
+                    showAppToast(`${f.name} is already in the list.`, 'error');
+                    continue;
+                }
+
+                let pages = null;
+                if (window.PDFLib) {
+                    try {
+                        const doc = await window.PDFLib.PDFDocument.load(await f.arrayBuffer());
+                        pages = doc.getPageCount();
+                    } catch (err) {
+                        console.error('Cannot read PDF:', f.name, err);
+                        showAppToast(`${f.name} is corrupted or password-protected, skipped.`, 'error');
+                        continue;
+                    }
+                }
+                tqSelectedFiles.push({ file: f, pages });
+            }
+            tqRenderFileList();
+        }
+
+        function tqMoveFile(from, to) {
+            if (from === to || to < 0 || to >= tqSelectedFiles.length) return;
+            const [item] = tqSelectedFiles.splice(from, 1);
+            tqSelectedFiles.splice(to, 0, item);
+            tqRenderFileList();
+        }
+
+        function tqRemoveFile(idx) {
+            tqSelectedFiles.splice(idx, 1);
+            tqRenderFileList();
+        }
+
+        function tqRenderFileList() {
+            const list = document.getElementById('tq_file_list');
+            const wrap = document.getElementById('tq_file_list_wrap');
+            const dropzone = document.getElementById('tq_dropzone');
+            if (!list || !wrap || !dropzone) return;
+
+            list.innerHTML = '';
+            tqSyncInputFiles();
+
+            if (!tqSelectedFiles.length) {
+                wrap.classList.add('hidden');
+                dropzone.classList.remove('hidden');
+                return;
+            }
+
+            dropzone.classList.add('hidden');
+            wrap.classList.remove('hidden');
+
+            const totalPages = tqSelectedFiles.reduce((a, x) => a + (x.pages || 0), 0);
+            const totalSize = tqSelectedFiles.reduce((a, x) => a + x.file.size, 0);
+            document.getElementById('tq_file_summary').textContent =
+                `${tqSelectedFiles.length} file(s)` + (totalPages ? ` · ${totalPages} pages` : '') + ` · ${formatFileSize(totalSize)}`;
+
+            const last = tqSelectedFiles.length - 1;
+            const btnCls = 'w-6 h-6 flex items-center justify-center rounded text-gray-400 hover:text-emerald-600 hover:bg-white disabled:opacity-30 disabled:hover:text-gray-400 disabled:hover:bg-transparent cursor-pointer flex-shrink-0';
+
+            tqSelectedFiles.forEach((item, i) => {
+                const li = document.createElement('li');
+                li.draggable = true;
+                li.dataset.idx = i;
+                li.className = 'flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1.5 text-left';
+                li.innerHTML = `
+                    <i class="fa-solid fa-grip-vertical text-gray-300 cursor-grab flex-shrink-0"></i>
+                    <span class="w-5 h-5 flex-shrink-0 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">${i + 1}</span>
+                    <i class="fa-solid fa-file-pdf text-red-500 flex-shrink-0"></i>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-gray-800 truncate">${tqEsc(item.file.name)}</p>
+                        <p class="text-[10px] text-gray-400">${item.pages ? item.pages + ' pages · ' : ''}${formatFileSize(item.file.size)}</p>
+                    </div>
+                    <button type="button" data-act="up" class="${btnCls}" title="Move up" ${i === 0 ? 'disabled' : ''}><i class="fa-solid fa-chevron-up"></i></button>
+                    <button type="button" data-act="down" class="${btnCls}" title="Move down" ${i === last ? 'disabled' : ''}><i class="fa-solid fa-chevron-down"></i></button>
+                    <button type="button" data-act="del" class="${btnCls} hover:!text-red-500" title="Remove"><i class="fa-solid fa-xmark"></i></button>
+                `;
+
+                li.addEventListener('dragstart', e => {
+                    tqDragIndex = i;
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(i));
+                    li.classList.add('opacity-50');
+                });
+                li.addEventListener('dragend', () => {
+                    tqDragIndex = null;
+                    li.classList.remove('opacity-50');
+                    list.querySelectorAll('li').forEach(el => el.classList.remove('ring-2', 'ring-emerald-400'));
+                });
+                li.addEventListener('dragover', e => {
+                    if (tqDragIndex === null) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    li.classList.add('ring-2', 'ring-emerald-400');
+                });
+                li.addEventListener('dragleave', () => li.classList.remove('ring-2', 'ring-emerald-400'));
+                li.addEventListener('drop', e => {
+                    if (tqDragIndex === null) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const from = tqDragIndex;
+                    tqDragIndex = null;
+                    tqMoveFile(from, i);
+                });
+
+                list.appendChild(li);
+            });
+
+            list.onclick = (e) => {
+                const btn = e.target.closest('button[data-act]');
+                if (!btn) return;
+                e.stopPropagation();
+                const idx = Number(btn.closest('li').dataset.idx);
+                if (btn.dataset.act === 'up') tqMoveFile(idx, idx - 1);
+                else if (btn.dataset.act === 'down') tqMoveFile(idx, idx + 1);
+                else if (btn.dataset.act === 'del') tqRemoveFile(idx);
+            };
+        }
+
+        async function tqCompileSelectedFiles() {
+            if (!tqSelectedFiles.length) return null;
+            if (tqSelectedFiles.length === 1) return tqSelectedFiles[0].file;
+            if (!window.PDFLib) throw new Error('pdf-lib belum dimuat');
+
+            const { PDFDocument } = window.PDFLib;
+            const out = await PDFDocument.create();
+            for (const item of tqSelectedFiles) {
+                const src = await PDFDocument.load(await item.file.arrayBuffer());
+                const pages = await out.copyPages(src, src.getPageIndices());
+                pages.forEach(p => out.addPage(p));
+            }
+            const bytes = await out.save();
+            return new File([bytes], tqSelectedFiles[0].file.name, { type: 'application/pdf' });
+        }
+
+        function clearSelectedFile() {
+            tqSelectedFiles = [];
+            document.getElementById('tq_pdf_file').value = '';
+            tqRenderFileList();
         }
 
         const STAMP_MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
@@ -1356,14 +1514,6 @@
             }
         }
 
-        function clearSelectedFile() {
-            document.getElementById('tq_pdf_file').value = '';
-            document.getElementById('tq_file_empty_state').classList.remove('hidden');
-            const preview = document.getElementById('tq_file_preview');
-            preview.classList.add('hidden');
-            preview.classList.remove('flex');
-        }
-
         async function tqSubmitQuotation(e) {
             e.preventDefault();
             if (!window.__techPerm?.canManageTech) { showAppToast('Anda tiada kebenaran untuk sediakan quotation.', 'error'); return; }
@@ -1446,6 +1596,19 @@
                     } catch (archiveErr) {
                         console.error("Failed to archive old rejected quotation:", archiveErr);
                     }
+                }
+
+                try {
+                    const compiledFile = await tqCompileSelectedFiles();
+                    if (!compiledFile) {
+                        showAppToast('Please upload a PDF document!', 'error');
+                        return;
+                    }
+                    assignFileToInput(document.getElementById('tq_pdf_file'), compiledFile);
+                } catch (compileErr) {
+                    console.error('Gagal compile PDF:', compileErr);
+                    showAppToast('Failed to compile PDFs. Please check all files.', 'error');
+                    return;
                 }
 
                 try {
@@ -2593,7 +2756,7 @@
             document.getElementById('tq_unit_id')?.addEventListener('change', tqLoadContracts);
             document.getElementById('tq_contract_id')?.addEventListener('change', tqOnContractSelect);
             document.getElementById('tq_pdf_file')?.addEventListener('change', (e) => {
-                if(e.target.files[0]) showFilePreview(e.target.files[0]);
+                tqAddFiles(Array.from(e.target.files));
             });
 
             const qSection = document.getElementById('quotation-section');
@@ -2622,16 +2785,14 @@
                     if (!window.__techPerm?.canManageTech) { return; }
                     qSection.classList.remove('ring-2','ring-emerald-400');
                     dropHint?.classList.add('hidden');
-                    const files = e.dataTransfer.files;
-                    if(!files || files.length === 0) return;
-                    const file = files[0];
-                    if(file.type !== 'application/pdf'){ showAppToast('Please drop PDF files only.', 'error'); return; }
+                    const files = Array.from(e.dataTransfer.files || []);
+                    if(!files.length) return;
+                    const pdfs = files.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
+                    if(!pdfs.length){ showAppToast('Please drop PDF files only.', 'error'); return; }
+                    if(pdfs.length < files.length){ showAppToast('Non-PDF files were skipped.', 'error'); }
 
                     openQuotationModal();
-                    setTimeout(() => {
-                        assignFileToInput(document.getElementById('tq_pdf_file'), file);
-                        showFilePreview(file);
-                    }, 50);
+                    setTimeout(() => tqAddFiles(pdfs), 50);
                 });
             }
 
