@@ -351,6 +351,13 @@ form {
         padding: 16px 22px;
     }
 }
+
+.guest-notice{
+    margin-top:14px;
+    font-size:11px;
+    line-height:1.4;
+    color:#777;
+}
 </style>
 </head>
 
@@ -400,6 +407,7 @@ form {
             </div>
 
             <button type="submit" class="btn">Continue</button>
+            <p class="guest-notice">Your activity on this system is recorded for security and audit purposes.</p>
         </form>
     </div>
 
@@ -531,7 +539,17 @@ async function login(){
     }
 }
 
+function newSessionId(){
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = crypto.getRandomValues(new Uint8Array(16));
+    b[6] = (b[6] & 0x0f) | 0x40;
+    b[8] = (b[8] & 0x3f) | 0x80;
+    const h = Array.from(b, x => x.toString(16).padStart(2, "0")).join("");
+    return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+}
+
 async function guestLogin(){
+    const sid = newSessionId();
     const name = document.getElementById("guestName").value.trim();
     const email = document.getElementById("guestEmail").value.trim();
 
@@ -549,7 +567,7 @@ async function guestLogin(){
         const res = await fetch(`${API_URL}/guest-login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name, email })
+            body: JSON.stringify({ name, email, sid })
         });
         const result = await res.json();
 
@@ -567,6 +585,7 @@ async function guestLogin(){
         localStorage.setItem("staff_name", name);
         localStorage.setItem("guest_email", email);
         localStorage.setItem("me_token", result.token);
+        localStorage.setItem("guest_sid", result.sid || sid);
         localStorage.setItem("lastActivity", Date.now());
 
         window.location.href = "sections.html";
