@@ -154,3 +154,21 @@ async function r2MoveFolder(opts) {
         cleanup: () => call("cleanup")
     };
 }
+
+async function r2DeleteByUrl(fileUrl) {
+    let u;
+    try { u = new URL(fileUrl); } catch (_) { return false; }
+    if (u.origin !== UPLOADER_BASE) return false;
+
+    let parts;
+    try { parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent); } catch (_) { return false; }
+    if (parts.length !== 7 || parts[0] !== "me-connect-dev") return false;
+
+    const [, section, unit, type, code, kind, filename] = parts;
+    const q = new URLSearchParams({ section, unit, type, code, kind, filename });
+    const r = await fetch(`${UPLOADER_BASE}/delete?${q.toString()}`, {
+        method: "DELETE",
+        headers: { "Authorization": "Bearer " + (localStorage.getItem("me_token") || "") }
+    });
+    return r.ok;
+}
