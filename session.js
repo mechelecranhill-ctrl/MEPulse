@@ -264,8 +264,8 @@ setInterval(() => {
 const GUEST_ALLOWED_PAGES = [
     "sections.html",
     "dashboard-contract.html",
-    "dashboard-usageschedule.html"
-    "dashboard-indent.html"
+    "dashboard-usageschedule.html",
+    "dashboard-indent.html",
     "dashboard-asset.html"
 ];
 
