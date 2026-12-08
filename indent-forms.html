@@ -984,6 +984,19 @@ function errMsg(e) {
   return m;
 }
 
+async function moveIndentDocuments(m) {
+  const mv = await r2MoveFolder({ type: 'indents', oldUnitId: m.oldUnitId, oldCode: m.oldCode, newUnitId: m.newUnitId, newCode: m.newCode });
+  if (!mv.count) return;
+  const cols = ['cpc_pdf_url', 'cmgd_pdf_url', 'sfa_pdf_url'];
+  const rows = await api(`indent_closing?indent_id=eq.${m.id}&select=id,${cols.join(',')}`) || [];
+  for (const row of rows) {
+    const patch = {};
+    cols.forEach(c => { if (row[c] && String(row[c]).startsWith(mv.fromUrl)) patch[c] = mv.toUrl + String(row[c]).slice(mv.fromUrl.length); });
+    if (Object.keys(patch).length) await api(`indent_closing?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+  }
+  await mv.cleanup();
+}
+
 async function saveIndent() {
   if (IS_GUEST) return;
   const v = id => document.getElementById(id).value.trim();
@@ -1024,11 +1037,27 @@ async function saveIndent() {
   else if (editingHadSec) body.indent_sections_breakdown = null;
 
   try {
+    let folderMove = null;
     if (editingId) {
+      const before = indents.find(x => String(x.id) === String(editingId));
       await api(`indents?id=eq.${editingId}`, { method: 'PATCH', body: JSON.stringify(body) });
+      if (before) {
+        const oldCode = before.contract_code || before.indent_code;
+        const newCode = body.contract_code || body.indent_code;
+        if (oldCode !== newCode || String(before.unit_id) !== String(body.unit_id)) {
+          folderMove = { id: editingId, oldUnitId: before.unit_id, oldCode, newUnitId: body.unit_id, newCode };
+        }
+      }
     } else {
       body.created_at = new Date().toISOString();
       await api('indents', { method: 'POST', body: JSON.stringify(body) });
+    }
+    if (folderMove) {
+      try { await moveIndentDocuments(folderMove); }
+      catch (mvErr) {
+        console.error(mvErr);
+        showToast('Indent saved, but its document folder could not be renamed: ' + errMsg(mvErr), 'warn', 6500);
+      }
     }
     const keep = editingId;
     await selectUnit(targetUnitId);
@@ -1713,7 +1742,9 @@ async function tqDoSubmit(e) {
       }
     } catch (stampErr) { console.error('Gagal proses cop DITERIMA:', stampErr); }
 
-    await uploadQuotationToR2('tq_pdf_file', primaryWorkId, unitText, 'tq_upload_status', 'tq_pdf_url');
+    const tqContractCode = ((document.getElementById('tq_contract_id').selectedOptions[0] || {}).textContent || '').trim();
+    await uploadQuotationToR2('tq_pdf_file', primaryWorkId, unitText, 'tq_upload_status', 'tq_pdf_url',
+      { unitId: unitSelect.value, code: tqContractCode });
 
     const generatedPdfUrl = document.getElementById('tq_pdf_url').value;
     if (!generatedPdfUrl) { showToast('Upload failed. The quotation was not saved.', 'error'); return; }
