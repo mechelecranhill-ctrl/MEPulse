@@ -220,19 +220,9 @@ animation:fadeInRight .45s ease forwards;
 }
 
 .status-badge {
-    /* same-size box for every count, number centred (1-9 and 10+ line up) */
-    box-sizing: border-box;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 46px;
-    height: 28px;
     font-size: 13px;
     font-weight: 600;
-    line-height: 1;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    padding: 0 8px;
+    padding: 4px 10px;
     border-radius: 8px;
     white-space: nowrap;
     flex-shrink: 0;
@@ -665,9 +655,12 @@ opacity:0 !important;
     .cs-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-end;
+        gap: 24px;
         flex-shrink: 0;
     }
+    .cs-header-info { order: 1; }
+    .cs-logo { order: 2; }
     .cs-logo img {
         display: block;
         height: 38px;
@@ -1376,7 +1369,6 @@ opacity:0 !important;
         <div class="cs-logo"><img src="icon.svg" alt="M&amp;E Connect"></div>
         <div class="cs-header-info">
             <span id="csDate"></span>
-            <span id="csCount"></span>
         </div>
     </header>
 
@@ -1463,7 +1455,6 @@ const heroImg = document.getElementById("heroImg");
 const heroFallback = document.getElementById("heroFallback");
 const csName = document.getElementById("csName");
 const csRole = document.getElementById("csRole");
-const csCount = document.getElementById("csCount");
 const csDate = document.getElementById("csDate");
 const startButton = document.getElementById("startButton");
 const detailCount = document.getElementById("detailCount");
@@ -1886,8 +1877,6 @@ function createWheel(){
         sectionList.appendChild(btn);
     });
 
-    csCount.textContent = items.length + " SEKSYEN";
-
     itemEls = document.querySelectorAll(".item");
 
     itemEls.forEach((el, i) => {
@@ -2075,13 +2064,15 @@ function update() {
     cardTitle.innerText = isMobile ? item.title : "Contract Overview";
 
     if (isMobile) {
-        // centre the title vertically inside a fixed 2-line box (1 line sits in the middle, 2 lines fill it)
+        // 2-line titles: lift them so their last line sits where a 1-line title sits
         cardTitle.style.setProperty("--title-lift", "0px");
         const rng = document.createRange();
         rng.selectNodeContents(cardTitle);
-        const lines = Math.max(1, new Set([...rng.getClientRects()].map(r => Math.round(r.top))).size);
-        const lineH = cardTitle.offsetHeight / lines;
-        cardTitle.style.setProperty("--title-lift", (lines * lineH / 2) + "px");
+        const lines = new Set([...rng.getClientRects()].map(r => Math.round(r.top))).size;
+        if (lines > 1) {
+            const lineH = cardTitle.offsetHeight / lines;
+            cardTitle.style.setProperty("--title-lift", ((lines - 1) * lineH) + "px");
+        }
     }
 
     currentLists = { ongoing: [], renewal: [], cpc: [], risk: [] };
