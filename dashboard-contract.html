@@ -1584,7 +1584,7 @@ window.appConfirm = appConfirm;
 
     function closingStage(cl) {
         if (!cl) return null;
-        if (cl.sfa_date || String(cl.status || '').toUpperCase() === 'CLOSED') return { label: 'Closed', color: '#64748b', stage: 'closed' };
+        if (cl.sfa_date || String(cl.status || '').toUpperCase() === 'CLOSED') return { label: 'Ended', color: '#64748b', stage: 'closed' };
         if (cl.cmgd_date) return { label: 'CMGD', color: '#6366f1', stage: 'cmgd' };
         if (String(cl.cpc_status || '').toUpperCase() === 'COMPLETED') return { label: 'CPC', color: '#0ea5e9', stage: 'cpc' };
         return null;
@@ -1627,15 +1627,39 @@ window.appConfirm = appConfirm;
         applyClosedVisibility(document.querySelectorAll('#contractList .c-card.is-closed').length, false);
     }
 
+    function shiftMonths(date, months) {
+        const r = new Date(date);
+        const day = r.getDate();
+        r.setMonth(r.getMonth() + months);
+        if (r.getDate() !== day) r.setDate(0);
+        return r;
+    }
+
+    /* Status kad kontrak:
+       - SFA uploaded            -> Ended (kelabu)
+       - CMGD uploaded           -> CMGD, atau "SFA ready" (ungu) bila sampai 18 bulan selepas tamat & SFA belum ada
+       - CPC uploaded            -> CPC, atau "CMGD ready" (ungu) bila sampai 6 bulan selepas tamat & CMGD belum ada
+       - Tamat & CPC belum ada   -> CPC ready (ungu) */
     function contractState(c, closing) {
         const cs = closingStage(closing);
-        if (cs) return cs;
-        if (!c.contract_end) return { label: 'No end date', color: '#8e8e93' };
-        const end = new Date(c.contract_end);
         const now = new Date();
+        const end = c.contract_end ? new Date(c.contract_end) : null;
+        const validEnd = !!end && !isNaN(end.getTime());
+
+        if (cs && cs.stage === 'closed') return cs;
+        if (cs && cs.stage === 'cmgd') {
+            if (validEnd && now >= shiftMonths(end, 18)) return { label: 'SFA ready', color: '#a855f7', stage: 'sfa-ready' };
+            return cs;
+        }
+        if (cs && cs.stage === 'cpc') {
+            if (validEnd && now >= shiftMonths(end, 6)) return { label: 'CMGD ready', color: '#a855f7', stage: 'cmgd-ready' };
+            return cs;
+        }
+
+        if (!c.contract_end) return { label: 'No end date', color: '#8e8e93' };
         const soon = new Date();
         soon.setMonth(soon.getMonth() + 6);
-        if (end < now) return { label: 'Ended', color: '#a855f7' };
+        if (end < now) return { label: 'CPC ready', color: '#a855f7', stage: 'cpc-ready' };
         if (end <= soon) return { label: 'Renewal', color: '#f59e0b' };
         return { label: 'Ongoing', color: '#34C759' };
     }
