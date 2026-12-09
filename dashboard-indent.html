@@ -1124,7 +1124,7 @@
     function closingStage(cl) {
         if (!cl) return null;
         if (cl.sfa_date || String(cl.status || '').toUpperCase() === 'CLOSED') {
-            return { label: 'Closed', color: '#64748b', stage: 'closed' };
+            return { label: 'Ended', color: '#64748b', stage: 'closed' };
         }
         if (cl.cmgd_date) {
             return { label: 'CMGD', color: '#6366f1', stage: 'cmgd' };
@@ -1157,9 +1157,36 @@
         return map;
     }
 
+    function shiftMonths(date, months) {
+        const r = new Date(date);
+        const day = r.getDate();
+        r.setMonth(r.getMonth() + months);
+        if (r.getDate() !== day) r.setDate(0);
+        return r;
+    }
+
+    /* Status kad indent:
+       - SFA uploaded            -> Ended (kelabu)
+       - CMGD uploaded           -> CMGD, atau "SFA ready" (ungu) bila sampai 18 bulan selepas tamat & SFA belum ada
+       - CPC uploaded            -> CPC, atau "CMGD ready" (ungu) bila sampai 6 bulan selepas tamat & CMGD belum ada
+       - Tamat & CPC belum ada   -> CPC ready (ungu) */
     function indentState(indent, closing) {
         const cs = closingStage(closing);
-        if (cs) return cs;
+        const now = new Date();
+        const end = indent.contract_end ? new Date(indent.contract_end) : null;
+        const validEnd = !!end && !isNaN(end.getTime());
+
+        if (cs && cs.stage === 'closed') return cs;
+        if (cs && cs.stage === 'cmgd') {
+            if (validEnd && now >= shiftMonths(end, 18)) return { label: 'SFA ready', color: '#a855f7', stage: 'sfa-ready' };
+            return cs;
+        }
+        if (cs && cs.stage === 'cpc') {
+            if (validEnd && now >= shiftMonths(end, 6)) return { label: 'CMGD ready', color: '#a855f7', stage: 'cmgd-ready' };
+            return cs;
+        }
+
+        if (validEnd && end < now) return { label: 'CPC ready', color: '#a855f7', stage: 'cpc-ready' };
         return { label: 'Ongoing', color: '#34C759', stage: 'ongoing' };
     }
 
