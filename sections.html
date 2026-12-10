@@ -228,6 +228,21 @@ animation:fadeInRight .45s ease forwards;
     flex-shrink: 0;
 }
 
+.cs-soon {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 28px 16px;
+    text-align: center;
+}
+.cs-soon i { font-size: 30px; opacity: .8; }
+.cs-soon-title { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+.cs-soon-sub { font-size: 12.5px; font-weight: 500; line-height: 1.5; opacity: .7; max-width: 240px; }
+body.section-soon #openBtn { display: none; }
+body.section-soon .cs-start { opacity: .35; pointer-events: none; }
+
 .detail-panel {
     position: absolute;
     inset: 0;
@@ -1817,8 +1832,15 @@ function getBackgroundClass(name) {
     return "bg-maint";
 }
 
+function isContractSection(name) {
+    const n = String(name || "").toUpperCase();
+    return n.includes("SELENGGARA") || n.includes("PEMATUHAN") ||
+           n.includes("MAINTENANCE") || n.includes("COMPLIANCE");
+}
+
 function openDashboard() {
     if(!activeSection) { alert("Please select a section first."); return; }
+    if(!isContractSection(activeSection.name)) return;
     window.location.href = `dashboard-contract.html?section=${activeSection.id}`;
 }
 
@@ -2082,6 +2104,26 @@ function update() {
     }
 
     currentLists = { ongoing: [], renewal: [], cpc: [], risk: [] };
+
+    const hasContractView = isContractSection(item.title);
+    document.body.classList.toggle("section-soon", !hasContractView);
+
+    if (!hasContractView) {
+        idleStats.innerHTML = "";
+        cardDesc.innerHTML = `
+            <div class="cs-soon">
+                <i class="fa-solid fa-hourglass-half"></i>
+                <div class="cs-soon-title">To Be Added</div>
+                <div class="cs-soon-sub">The contract overview for this section will be available soon.</div>
+            </div>
+        `;
+        if (!isMobile) {
+            card.classList.remove("show");
+            void card.offsetWidth;
+            card.classList.add("show");
+        }
+        return;
+    }
 
     const hariIni = new Date();
     const enamBulanLagi = new Date();
