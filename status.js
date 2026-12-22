@@ -8,7 +8,7 @@ const MEStatus = (() => {
 
         if (s.startsWith("TEMPORARY UNAVAILABLE")) {
             const until = (s.match(/UNTIL (\d\d:\d\d)/) || [])[1];
-            const x = r("Temporary Unavailable", "kerja", until ? "until " + until : "");
+            const x = r("Temporary", "kerja", until ? "until " + until : "");
             x.temp = true;
             x.expired = !!(until && date && new Date() >= new Date(`${date}T${until}:00`));
             return x;
@@ -18,7 +18,7 @@ const MEStatus = (() => {
             if (s.includes("SECOND")) return r("Halfday (2nd Session)", "cuti", "2.00 - 5.00");
             return r("Halfday", "cuti");
         }
-        if (/ANNUAL|CUTI|SAKIT|SICK|LEAVE|\bMC\b|\bOFF\b/.test(s)) return r("Annual/Sick Leave", "cuti");
+        if (/ANNUAL|CUTI|SAKIT|SICK|LEAVE|\bMC\b|\bOFF\b/.test(s)) return r("On Leave", "cuti");
         if (/ONSITE|LAPANGAN|FIELD/.test(s)) return r("Onsite", "kerja");
         if (/MEETING|MESYUARAT/.test(s)) return r("Meeting", "kerja");
         if (/TRAINING|KURSUS/.test(s)) return r("Training", "kerja");
