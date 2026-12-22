@@ -131,6 +131,32 @@
         .modal-btn-confirm { background: var(--c-danger); color: white; }
         .modal-btn-cancel { background: var(--c-line); color: var(--c-text); }
         .modal-btn-ok { background: var(--c-blue); color: white; width: 100%; }
+
+        .tv-only { display: none; }
+        /* Tablet, desktop and TV */
+        @media (min-width: 768px) and (min-height: 500px) {
+            body { padding: 0; height: 100dvh; overflow: hidden; }
+            .container { max-width: none; margin: 0; height: 100%; display: flex; }
+            .header { width: 13.75rem; flex-shrink: 0; box-sizing: border-box; margin: 0; padding: 20px 15px; border-radius: 0; background: #F0EFE0; display: flex; flex-direction: column; overflow-y: auto; }
+            .header > div:first-child { flex-direction: column; gap: .75rem; }
+            .btn-group { flex-wrap: wrap; justify-content: center; }
+            div.tv-only { display: block; }
+            .stats-list { margin-top: auto; display: grid !important; gap: .75rem; }
+            .stat-card { display: flex; justify-content: space-between; padding: 12px 15px; border-radius: 12px; color: white; font-weight: bold; font-size: .8125rem; }
+            #liveClock { font-size: 2.625rem; font-weight: 900; margin-top: 15px; }
+            #mainList { flex: 1; overflow-y: auto; padding: 20px; color: white; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(3.625rem, 1fr); gap: .75rem; }
+            .staf-card { margin: 0; padding: 8px 15px; min-width: 0; color: var(--c-text); border-left: 5px solid var(--c-success); }
+            .staf-card.c-kerja { border-left-color: var(--c-blue); }
+            .staf-card.c-cuti { border-left-color: var(--c-danger); }
+            .info-section { min-width: 0; }
+            .staf-name { font-size: 1.125rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .status-section { flex-direction: row-reverse; align-items: center; max-width: 50%; }
+            .delete-btn { font-size: 0; padding: 4px 8px; }
+            .delete-btn i { font-size: .75rem; }
+        }
+        @media (min-width: 1200px) and (min-height: 500px) {
+            #mainList { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        }
     </style>
 </head>
 <body>
@@ -143,9 +169,6 @@
             </button>
 
             <div class="btn-group">
-                <button type="button" class="tv-btn" onclick="window.location.href='dashboard-tv.html'">
-                    <i class="fa-solid fa-tv"></i> TV MODE
-                </button>
                 <button type="button" class="res-btn" onclick="window.location.href='dashboard-response.html'">
                     <i class="fa-solid fa-clipboard-list"></i> RESPONSE
                 </button>
@@ -156,6 +179,12 @@
         </div>
         <h2>ATTENDANCE RECORDS</h2>
         <p id="todayDate" style="font-size:.75rem; opacity:0.6; font-weight: bold; margin-top: 5px;"></p>
+        <div class="tv-only" id="liveClock">00:00</div>
+        <div class="tv-only stats-list">
+            <div class="stat-card status-hadir"><span>OFFICE</span><span id="countHadir">0</span></div>
+            <div class="stat-card status-kerja"><span>FIELD</span><span id="countKerja">0</span></div>
+            <div class="stat-card status-cuti"><span>OFF</span><span id="countCuti">0</span></div>
+        </div>
     </div>
 
     <div id="mainList">Retrieving Attendance Lists</div>
@@ -182,12 +211,12 @@
         document.getElementById('customModal').classList.remove('active');
     }
 
-    async function fetchAllStatus(forceRefresh = false) {
+    async function fetchAllStatus(forceRefresh = false, silent = false) {
         const list = document.getElementById('mainList');
         const icon = document.getElementById('refIcon');
         const btn = document.getElementById('refBtnText');
 
-        list.innerHTML = "<div style='text-align:center; padding:20px;'>CHECKING DATABASE</div>";
+        if (!silent) list.innerHTML = "<div style='text-align:center; padding:20px;'>CHECKING DATABASE</div>";
 
         if(forceRefresh && icon && btn) {
             btn.disabled = true;
@@ -195,6 +224,8 @@
         }
 
         const hierarki = {
+            'HEAD OF DEPARTMENT': 1, 'HEAD OF SECTION': 2, 'SENIOR EXECUTIVE': 3, 'EXECUTIVE': 4,
+            'TECHNICIAN': 5, 'ADMINISTRATIVE SUPERVISOR': 6, 'ADMINISTRATIVE ASSISTANT': 7, 'CLERK': 8,
             'KETUA JABATAN': 1, 'KETUA SEKSYEN': 2, 'EKSEKUTIF KANAN': 3,
             'EKSEKUTIF': 4, 'JURUTEKNIK': 5, 'PENYELIA PENTADBIRAN': 6,
             'PEMBANTU PENTADBIRAN': 7, 'KERANI': 8
@@ -236,7 +267,8 @@
                     (a.name || "").localeCompare(b.name || "");
             });
 
-            list.innerHTML = "";
+            const counts = { hadir: 0, kerja: 0, cuti: 0 };
+            let html = "";
 
             allStaff.forEach(staf => {
                 const sNama = (staf.name || "").toUpperCase().trim();
@@ -260,10 +292,13 @@
                         </button>`;
                 }
 
-                list.innerHTML += `
-                    <div class="staf-card">
+                const cls = sClass.replace("status-", "");
+                counts[cls]++;
+
+                html += `
+                    <div class="staf-card c-${cls}">
                         <div class="info-section">
-                            <div style="font-weight:bold; font-size:.875rem;">${sNama}</div>
+                            <div class="staf-name" style="font-weight:bold; font-size:.875rem;">${sNama}</div>
                             <div style="font-size:.625rem; color:gray; margin-top:3px;">${sSub}</div>
                         </div>
                         <div class="status-section">
@@ -273,12 +308,17 @@
                     </div>`;
             });
 
+            list.innerHTML = html;
+            document.getElementById('countHadir').innerText = counts.hadir;
+            document.getElementById('countKerja').innerText = counts.kerja;
+            document.getElementById('countCuti').innerText = counts.cuti;
+
             if (forceRefresh && icon && btn) {
                 showModal("Success", "Staff list & attendance records updated successfully!");
             }
 
         } catch (err) {
-            list.innerHTML = "<div style='color:red; text-align:center;'>ERROR: " + err.message.toUpperCase() + "</div>";
+            if (!silent) list.innerHTML = "<div style='color:red; text-align:center;'>ERROR: " + err.message.toUpperCase() + "</div>";
         } finally {
             if (icon && btn) {
                 btn.disabled = false;
@@ -315,8 +355,14 @@
         );
     }
 
-    const opsi = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
-    document.getElementById('todayDate').innerText = new Date().toLocaleDateString('en-US', opsi).toUpperCase();
+    function tick() {
+        const now = new Date();
+        document.getElementById('liveClock').innerText = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('todayDate').innerText = now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase();
+    }
+    tick();
+    setInterval(tick, 1000);
+    setInterval(() => fetchAllStatus(false, true), 60000);
 
     window.onload = () => fetchAllStatus(false);
 </script>
