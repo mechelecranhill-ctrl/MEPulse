@@ -78,30 +78,3 @@
         confirm: (message, opts = {}) => dialog({ title: 'Please confirm', confirmText: 'Confirm', cancelText: 'Cancel', ...opts, message })
     };
 })();
-
-/* Loading skeleton untuk semua page */
-(function(){
-  var pending=0,t,re=/^\s*(loading|memuat)/i;
-  var box='tbody,[id$="List"],[id$="list"],[id$="-container"],[id$="_container"],[id$="CardContainer"],#list,#indentWoContainer';
-  var real=window.fetch;
-  window.fetch=function(i,o){
-    var m=((o&&o.method)||(i&&i.method)||'GET').toUpperCase();
-    if(m!=='GET')return real.apply(this,arguments);
-    pending++;q();
-    var done=function(){setTimeout(function(){pending--;q()},200)};
-    var p=real.apply(this,arguments);p.then(done,done);return p;
-  };
-  function loadingText(e){return [].some.call(e.childNodes,function(n){return n.nodeType===3&&re.test(n.textContent)})}
-  function empty(e){return !e.children.length&&!e.textContent.trim()&&!/toast/i.test(e.id)}
-  function scan(){
-    if(!document.body)return;
-    document.querySelectorAll('body *').forEach(function(e){
-      if(/^(SCRIPT|STYLE|BUTTON|OPTION|SELECT)$/.test(e.tagName))return;
-      var on=loadingText(e)||(pending>0&&e.matches(box)&&empty(e));
-      if(on!==e.classList.contains('ui-sk')){e.classList.toggle('ui-sk',on);on?e.setAttribute('aria-busy','true'):e.removeAttribute('aria-busy')}
-    });
-  }
-  function q(){if(!t)t=setTimeout(function(){t=0;scan()},60)}
-  new MutationObserver(q).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
-  document.addEventListener('DOMContentLoaded',q);
-})();
