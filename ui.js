@@ -78,3 +78,4 @@
         confirm: (message, opts = {}) => dialog({ title: 'Please confirm', confirmText: 'Confirm', cancelText: 'Cancel', ...opts, message })
     };
 })();
+

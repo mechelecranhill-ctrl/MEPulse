@@ -50,7 +50,7 @@ async function _r2Put(fileInputId, query, statusDivId, hiddenUrlInputId, label) 
 
     if (statusDiv) {
         statusDiv.style.display = "block";
-        statusDiv.style.color = "#0078d4";
+        statusDiv.style.color = "#1C2B45";
         statusDiv.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Uploading ${label}...`;
     }
     try {
@@ -68,14 +68,14 @@ async function _r2Put(fileInputId, query, statusDivId, hiddenUrlInputId, label) 
         const url = `${UPLOADER_BASE}/` + String(result.objectKey).split("/").map(encodeURIComponent).join("/");
         if (hiddenUrlInput) hiddenUrlInput.value = url;
         if (statusDiv) {
-            statusDiv.style.color = "#34C759";
+            statusDiv.style.color = "#08331F";
             statusDiv.innerHTML = `<i class="fa-solid fa-circle-check"></i> File uploaded successfully.`;
         }
         return url;
     } catch (error) {
         console.error("Upload Error:", error);
         if (statusDiv) {
-            statusDiv.style.color = "#FF3B30";
+            statusDiv.style.color = "#5C0F0F";
             statusDiv.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> Error during upload.`;
         }
         return "";
@@ -99,7 +99,7 @@ async function uploadPdfToR2(opts) {
         const statusDiv = document.getElementById(opts.statusDivId);
         if (statusDiv) {
             statusDiv.style.display = "block";
-            statusDiv.style.color = "#FF3B30";
+            statusDiv.style.color = "#5C0F0F";
             statusDiv.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${err.message}`;
         }
         return "";
