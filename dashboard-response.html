@@ -6,6 +6,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev;">
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js"></script>
+<script src="status.js"></script>
     <title>Daily Attendance Logs</title>
     <link href="vendor/fontawesome/css/all.min.css" rel="stylesheet">
     <style>
@@ -206,8 +207,9 @@
             stats.innerText = `RECORDS FOUND: ${data.length} ENTRIES RETRIEVED`;
 
             data.forEach(item => {
-                const isCuti = ((item.reason || "").toUpperCase().match(/CUTI|SAKIT|HALFDAY|LEAVE|MC|OFF/));
-                const badgeClass = isCuti ? "bg-red" : "bg-blue";
+                const st = MEStatus.info(item.reason);
+                const badgeClass = st.cls === "cuti" ? "bg-red" : "bg-blue";
+                const badgeText = item.reason ? st.label + (st.detail ? ` (${st.detail})` : "") : "-";
                 
                 const logDate = item.created_at 
                     ? new Date(item.created_at).toLocaleString('en-US', {
@@ -229,7 +231,7 @@
                         <td>${item.position || "-"}</td>
                         <td>
                             <span class="badge ${badgeClass}">
-                                ${(item.reason || "-").toUpperCase()}
+                                ${badgeText.toUpperCase()}
                             </span>
                         </td>
                         <td>${item.start_date || "-"}</td>
