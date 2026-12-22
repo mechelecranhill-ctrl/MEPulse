@@ -3,17 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline';">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev https://fonts.gstatic.com;">
+<link rel="stylesheet" href="ui.css">
+<script src="ui.js"></script>
     <title>Records</title>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
     <style>
         body {
             background: #a1c4fd;
-            font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            font-family: var(--font);
             margin: 0; padding: 20px;
-            color: #1d1d1f;
+            color: var(--c-text);
         }
-        .container { max-width: 500px; margin: auto; }
+        .container { max-width: min(100%, 31.25rem); margin: auto; }
         .header {
             background: rgba(255,255,255,0.8);
             padding: 20px; border-radius: 20px;
@@ -29,62 +31,62 @@
             box-shadow: 0 4px 6px rgba(0,0,0,0.05);
         }
         .info-section { flex: 1; padding-right: 10px; }
-        .status-section { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+        .status-section { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; }
 
         .badge {
             padding: 6px 12px; border-radius: 10px;
-            font-size: 10px; font-weight: bold; color: white;
+            font-size: .625rem; font-weight: bold; color: white;
             min-width: 90px; text-align: center;
         }
         .delete-btn {
             background: rgba(255, 59, 48, 0.1);
-            color: #FF3B30;
+            color: var(--c-danger);
             border: none;
             padding: 5px 10px;
             border-radius: 8px;
-            font-size: 11px;
+            font-size: .6875rem;
             cursor: pointer;
             font-weight: bold;
         }
-        .delete-btn:hover { background: #FF3B30; color: white; }
+        .delete-btn:hover { background: var(--c-danger); color: white; }
 
-        .status-hadir { background: #34C759; } 
-        .status-kerja { background: #007AFF; } 
-        .status-cuti { background: #FF3B30; } 
+        .status-hadir { background: var(--c-success); } 
+        .status-kerja { background: var(--c-blue); } 
+        .status-cuti { background: var(--c-danger); } 
 
-        .btn-group { display: flex; gap: 8px; align-items: center; }
+        .btn-group { display: flex; gap: .5rem; align-items: center; }
 
         .refresh-btn { 
             background: none; 
             border: none;
-            color: #007AFF; 
+            color: var(--c-blue); 
             cursor: pointer;
-            font-size: 18px;
+            font-size: 1.125rem;
             padding: 5px 0 5px 10px; 
             margin: 0;
             display: inline-flex; justify-content: center; align-items: center;
         }
 
         .tv-btn {
-            background: #5856D6; color: white; border: none;
+            background: var(--c-purple); color: white; border: none;
             padding: 8px 12px; border-radius: 10px; cursor: pointer;
-            font-weight: bold; font-size: 12px;
+            font-weight: bold; font-size: .75rem;
         }
 
         .refresh-btn:disabled, .tv-btn:disabled, .res-btn:disabled { opacity: 0.6; pointer-events: none; }
 
         .res-btn {
-            background: #34C759; color: white; border: none;
+            background: var(--c-success); color: white; border: none;
             padding: 8px 12px; border-radius: 10px; cursor: pointer;
-            font-weight: bold; font-size: 12px;
+            font-weight: bold; font-size: .75rem;
         }
 
-        h2 { margin: 10px 0 0 0; letter-spacing: 1px; font-size: 20px; }
+        h2 { margin: 10px 0 0 0; letter-spacing: 1px; font-size: 1.25rem; }
 
         .modal-overlay {
             position: fixed;
-            top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0, 0, 0, 0.4);
+            top: 0; left: 0; width: 100vw; height: 100dvh;
+            background: var(--overlay);
             backdrop-filter: blur(4px);
             display: flex; justify-content: center; align-items: center;
             z-index: 1000;
@@ -94,8 +96,8 @@
         .modal-overlay.active { opacity: 1; visibility: visible; }
         .modal-box {
             background: rgba(255, 255, 255, 0.95);
-            width: 85%; max-width: 320px;
-            border-radius: 20px;
+            width: 85%; max-width: min(100%, 20rem);
+            border-radius: var(--r-lg);
             padding: 20px;
             text-align: center;
             box-shadow: 0 10px 25px rgba(0,0,0,0.15);
@@ -103,16 +105,16 @@
             transition: transform 0.2s ease;
         }
         .modal-overlay.active .modal-box { transform: scale(1); }
-        .modal-title { font-size: 16px; font-weight: bold; margin-bottom: 8px; color: #1d1d1f; }
-        .modal-desc { font-size: 13px; color: #666; margin-bottom: 20px; line-height: 1.4; }
-        .modal-buttons { display: flex; gap: 10px; }
+        .modal-title { font-size: 1rem; font-weight: bold; margin-bottom: 8px; color: var(--c-text); }
+        .modal-desc { font-size: .8125rem; color: #666; margin-bottom: 20px; line-height: 1.4; }
+        .modal-buttons { display: flex; gap: .75rem; }
         .modal-btn {
             flex: 1; padding: 12px; border: none; border-radius: 12px;
-            font-size: 14px; font-weight: bold; cursor: pointer;
+            font-size: .875rem; font-weight: bold; cursor: pointer;
         }
-        .modal-btn-confirm { background: #FF3B30; color: white; }
-        .modal-btn-cancel { background: #E5E5EA; color: #1d1d1f; }
-        .modal-btn-ok { background: #007AFF; color: white; width: 100%; }
+        .modal-btn-confirm { background: var(--c-danger); color: white; }
+        .modal-btn-cancel { background: var(--c-line); color: var(--c-text); }
+        .modal-btn-ok { background: var(--c-blue); color: white; width: 100%; }
     </style>
 </head>
 <body>
@@ -120,7 +122,7 @@
 <div class="container">
     <div class="header">
         <div style="display:flex; justify-content:space-between; align-items: center;">
-            <button onclick="window.location.href='index.html'" style="border:none; background:none; color:#007AFF; cursor:pointer; font-weight: bold; font-size: 14px;">
+            <button onclick="window.location.href='index.html'" style="border:none; background:none; color:#007AFF; cursor:pointer; font-weight: bold; font-size: .875rem;">
                 <i class="fa-solid fa-chevron-left"></i> RETURN
             </button>
 
@@ -137,7 +139,7 @@
             </div>
         </div>
         <h2>ATTENDANCE RECORDS</h2>
-        <p id="todayDate" style="font-size:12px; opacity:0.6; font-weight: bold; margin-top: 5px;"></p>
+        <p id="todayDate" style="font-size:.75rem; opacity:0.6; font-weight: bold; margin-top: 5px;"></p>
     </div>
 
     <div id="mainList">Retrieving Attendance Lists</div>
@@ -155,40 +157,9 @@
     const API_URL = "https://me-connect-api.mech-elec-ranhill.workers.dev";
 
     function showModal(title, text, type = 'alert', onConfirm = null) {
-        const modal = document.getElementById('customModal');
-        const mTitle = document.getElementById('modalTitle');
-        const mDesc = document.getElementById('modalDesc');
-        const mBtns = document.getElementById('modalButtons');
-
-        mTitle.innerText = title;
-        mDesc.innerText = text;
-        mBtns.innerHTML = '';
-
-        if (type === 'confirm') {
-            const cancelBtn = document.createElement('button');
-            cancelBtn.className = 'modal-btn modal-btn-cancel';
-            cancelBtn.innerText = 'Cancel';
-            cancelBtn.onclick = closeModal;
-
-            const confirmBtn = document.createElement('button');
-            confirmBtn.className = 'modal-btn modal-btn-confirm';
-            confirmBtn.innerText = 'Confirm';
-            confirmBtn.onclick = () => {
-                closeModal();
-                if (onConfirm) onConfirm();
-            };
-
-            mBtns.appendChild(cancelBtn);
-            mBtns.appendChild(confirmBtn);
-        } else {
-            const okBtn = document.createElement('button');
-            okBtn.className = 'modal-btn modal-btn-ok';
-            okBtn.innerText = 'OK';
-            okBtn.onclick = closeModal;
-            mBtns.appendChild(okBtn);
-        }
-
-        modal.classList.add('active');
+        const isConfirm = type === 'confirm';
+        UI.dialog({ title, message: text, confirmText: isConfirm ? 'Confirm' : 'OK', cancelText: isConfirm ? 'Cancel' : null })
+          .then(ok => { if (ok && isConfirm && onConfirm) onConfirm(); });
     }
 
     function closeModal() {
@@ -288,8 +259,8 @@
                 list.innerHTML += `
                     <div class="staf-card">
                         <div class="info-section">
-                            <div style="font-weight:bold; font-size:14px;">${sNama}</div>
-                            <div style="font-size:10px; color:gray; margin-top:3px;">${sSub}</div>
+                            <div style="font-weight:bold; font-size:.875rem;">${sNama}</div>
+                            <div style="font-size:.625rem; color:gray; margin-top:3px;">${sSub}</div>
                         </div>
                         <div class="status-section">
                             <div class="badge ${sClass}">${sText}</div>

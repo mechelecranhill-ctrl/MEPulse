@@ -910,7 +910,7 @@ async function openBlueform(id) {
         document.getElementById('bulkPreviewCount').innerText = payload.data.work_id || '';
     } catch(e) {
         console.error(e);
-        alert("Ralat memaparkan borang.");
+        UI.toast("Ralat memaparkan borang.", 'error');
     }
 }
 
@@ -929,7 +929,7 @@ async function openBlueformGroup(idsStr) {
             ids.length > 1 ? `Gabungan ${ids.length} Work Order` : (payload.data.work_id || '');
     } catch(e) {
         console.error(e);
-        alert("Ralat memaparkan borang.");
+        UI.toast("Ralat memaparkan borang.", 'error');
     }
 }
 
@@ -940,7 +940,7 @@ function toggleBfGroup(className, isVisible){
 
 async function bulkDownloadBlueform() {
     const checked = [...document.querySelectorAll('.bf-checkbox:checked')];
-    if (checked.length === 0) { alert("Sila pilih Blueform."); return; }
+    if (checked.length === 0) { UI.toast("Sila pilih Blueform.", 'warn'); return; }
 
     const container = document.getElementById('bulkPagesContainer');
     container.innerHTML = '';
@@ -978,7 +978,7 @@ async function bulkDownloadBlueform() {
         document.getElementById('bulkPreviewCount').innerText = `${checked.length} Blueform — Sedia untuk Cetak`;
     } catch (e) {
         console.error(e);
-        alert("Ralat memuatkan bulk blueform.");
+        UI.toast("Ralat memuatkan bulk blueform.", 'error');
         document.getElementById('bulkPreviewCount').innerText = 'Ralat memuatkan data.';
     }
 }

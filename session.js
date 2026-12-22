@@ -125,33 +125,32 @@ function getUserState() {
     };
 }
 
+function openSessionDialog(id, html) {
+    const box = document.createElement("dialog");
+    box.id = id;
+    box.className = "ui-dialog";
+    box.innerHTML = html;
+    box.addEventListener("cancel", e => e.preventDefault());
+    box.addEventListener("close", () => { if (box.isConnected) box.showModal(); });
+    document.body.appendChild(box);
+    box.showModal();
+    return box;
+}
+
 function showExpiredModal() {
     sessionExpired = true;
-    localStorage.setItem("sessionExpired", "true"); 
+    localStorage.setItem("sessionExpired", "true");
 
     closeWarningModalLocal();
 
     if (document.getElementById("sessionExpiredModal")) return;
 
-    const modal = document.createElement("div");
-    modal.id = "sessionExpiredModal";
-    modal.innerHTML = `
-    <div style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:center;z-index:999999;backdrop-filter:blur(3px);">
-        <div style="width:320px;background:white;border-radius:18px;padding:22px;text-align:center;font-family:system-ui;box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
-            <h3 style="color:#1d1d1f;margin-top:0;">Session Expired</h3>
-            <p style="margin:12px 0 24px 0;color:#666;font-size:14px;line-height:1.4;">
-                Your session has expired due to inactivity. Please log in again.
-            </p>
-            <button id="loginAgainBtn"
-                style="width:100%;padding:12px;border:none;border-radius:12px;background:#007AFF;color:white;font-weight:700;cursor:pointer;font-size:15px;">
-                Login Again
-            </button>
-        </div>
-    </div>`;
+    const modal = openSessionDialog("sessionExpiredModal", `
+        <h2>Session expired</h2>
+        <p>You were signed out because of inactivity. Please log in again.</p>
+        <div class="ui-dialog__actions"><button type="button" id="loginAgainBtn" class="ui-btn">Log in again</button></div>`);
 
-    document.body.appendChild(modal);
-
-    document.getElementById("loginAgainBtn").onclick = () => {
+    modal.querySelector("#loginAgainBtn").onclick = () => {
         forceLogout(true);
     };
 }
@@ -164,24 +163,10 @@ function showWarning() {
     if (countdownInterval) clearInterval(countdownInterval);
     if (document.getElementById("sessionWarningModal")) return;
 
-    const modal = document.createElement("div");
-    modal.id = "sessionWarningModal";
-    modal.innerHTML = `
-    <div style="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;justify-content:center;align-items:center;z-index:999999;backdrop-filter:blur(3px);">
-        <div style="width:320px;background:white;border-radius:18px;padding:20px;text-align:center;font-family:system-ui;box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
-            <h3 style="color:#1d1d1f;margin-top:0;">Session Expiring</h3>
-            <p style="margin:6px 0;color:#666;font-size:14px;">You have been inactive for a while.</p>
-            <p style="font-weight:700;color:#FF3B30;margin-bottom:18px;font-size:16px;">
-                Auto logout in <span id="cd">10</span>s
-            </p>
-            <button id="extendBtn"
-                style="width:100%;padding:12px;background:#34C759;color:white;border:none;font-weight:700;border-radius:12px;cursor:pointer;font-size:15px;">
-                Extend Session
-            </button>
-        </div>
-    </div>`;
-
-    document.body.appendChild(modal);
+    const modal = openSessionDialog("sessionWarningModal", `
+        <h2>Still there?</h2>
+        <p>You will be logged out in <strong id="cd">10</strong> seconds.</p>
+        <div class="ui-dialog__actions"><button type="button" id="extendBtn" class="ui-btn">Stay logged in</button></div>`);
 
     const cd = modal.querySelector("#cd");
 

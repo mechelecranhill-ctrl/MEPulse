@@ -4,7 +4,7 @@ const _unitFolderCache = {};
 
 function _upNotify(message, type) {
     if (typeof showAppToast === "function") showAppToast(message, type);
-    else alert(message);
+    else UI.toast(message, type);
 }
 
 function r2Segment(value) {
