@@ -1,3 +1,4 @@
+// Shared attendance status rules. Understands both old (Malay) and new values.
 const MEStatus = (() => {
     const pad = n => String(n).padStart(2, "0");
     const today = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -26,6 +27,7 @@ const MEStatus = (() => {
         return r(reason || "Offsite", "kerja");
     }
 
+    // Today's record for one person. A running Temporary Unavailable wins; an expired one is ignored.
     function current(records, name) {
         const key = v => String(v || "").toUpperCase().trim();
         const t = today();
