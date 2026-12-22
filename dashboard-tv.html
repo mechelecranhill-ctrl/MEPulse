@@ -6,15 +6,16 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev;">
 <link rel="stylesheet" href="ui.css">
 <script src="ui.js"></script>
+<script src="status.js"></script>
     <title>M&E CONNECT TV</title>
     <link href="vendor/fontawesome/css/all.min.css" rel="stylesheet">
     <style>
         
         :root { 
             --bg-light: #F0EFE0; 
-            --accent-green: #00db8b; 
+            --accent-green: var(--c-success); 
             --accent-blue: #213448; 
-            --accent-red: #ff5e57; 
+            --accent-red: var(--c-danger); 
             --text-dark: #1e293b; 
         }
 
@@ -110,18 +111,18 @@
             padding: 6px 4px; 
             border-radius: 6px; 
             color: white; 
-            min-width: 65px; 
+            min-width: 65px; max-width: 45%; 
             text-align: center; 
             flex-shrink: 0; 
             text-transform: uppercase;
         }
 
         .b-hadir { background: var(--accent-green); } 
-        .b-kerja { background: var(--accent-blue); } 
+        .b-kerja { background: var(--c-blue); } 
         .b-cuti { background: var(--accent-red); }
 
         .c-hadir { border-left: 5px solid var(--accent-green); } 
-        .c-kerja { border-left: 5px solid var(--accent-blue); } 
+        .c-kerja { border-left: 5px solid var(--c-blue); } 
         .c-cuti { border-left: 5px solid var(--accent-red); }
 
         .stats-list { margin-top: auto; display: grid; gap: .75rem; }
@@ -132,7 +133,7 @@
         }
 
         .s-hadir { background: var(--accent-green); } 
-        .s-kerja { background: var(--accent-blue); } 
+        .s-kerja { background: var(--c-blue); } 
         .s-cuti { background: var(--accent-red); }
     </style>
 </head>
@@ -177,19 +178,6 @@
         'KERANI': 8 
     };
 
-    function getShortForm(sebab) {
-        if (!sebab) return "PRESENT";
-        const s = sebab.toUpperCase();
-        
-        if (s.includes("FIELD") || s.includes("LAPANGAN") || s.includes("ONSITE")) return "ONSITE";
-        if (s.includes("FACTORY") || s.includes("FAT")) return "FAT";
-        if (s.includes("MEETING") || s.includes("MESYUARAT")) return "MEETING";
-        if (s.includes("LEAVE") || s.includes("CUTI") || s.includes("MC") || s.includes("SAKIT")) return "OFF/MC";
-        if (s.includes("HALF") || s.includes("HALFDAY") || s.includes("SEPARUH")) return "HALFDAY";
-        
-        return s.length > 9 ? s.substring(0, 9) : s;
-    }
-
     async function updateUI() {
         const list = document.getElementById('mainList');
         try {
@@ -199,8 +187,6 @@
             const board = await r.json();
             const staff = board.staff;
             const att = board.attendance;
-            const sekarang = new Date();
-            const hariIni = new Date(sekarang.getFullYear(), sekarang.getMonth(), sekarang.getDate());
 
             staff.sort((a, b) => {
                 const posA = a.position || a.jawatan || "";
@@ -213,27 +199,15 @@
 
             staff.forEach((s, index) => {
                 const sNama = (s.name || "").toUpperCase().trim();
-                const record = att.find(a => {
-                    if (!a.start_date || !a.end_date) return false;
-                    const tM = a.start_date.split('-');
-                    const tA = a.end_date.split('-');
-                    const dM = new Date(tM[0], tM[1]-1, tM[2]);
-                    const dA = new Date(tA[0], tA[1]-1, tA[2]);
-                    return (a.name || "").toUpperCase().trim() === sNama && hariIni >= dM && hariIni <= dA;
-                });
+                const record = MEStatus.current(att, sNama);
 
-                let statusText = "PRESENT";
+                let statusText = "Present";
                 let cls = "hadir";
 
                 if (record) {
-                    const sebabRaw = (record.reason || "").toUpperCase();
-                    statusText = getShortForm(record.reason);
-                    
-                    if (sebabRaw.includes("CUTI") || sebabRaw.includes("LEAVE") || sebabRaw.includes("SAKIT") || sebabRaw.includes("MC") || sebabRaw.includes("HALFDAY")) {
-                        cls = "cuti";
-                    } else {
-                        cls = "kerja";
-                    }
+                    const st = MEStatus.info(record.reason);
+                    statusText = st.detail ? `${st.label}<br>${st.detail}` : st.label;
+                    cls = st.cls;
                 }
                 counts[cls]++;
 
