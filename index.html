@@ -10,6 +10,7 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; script-src 'self' 'unsafe-inline'; font-src 'self' https://cdnjs.cloudflare.com https://me-connect-api.mech-elec-ranhill.workers.dev;">
     <link rel="stylesheet" href="ui.css">
     <script src="ui.js"></script>
+<script src="status.js"></script>
 
     <meta name="theme-color" content="#213448">
     <link rel="manifest" href="manifest.json">
@@ -314,13 +315,25 @@
                 <select id="nama" required disabled><option value="">Choose Name</option></select>
                 <label for="sebab">Reason</label>
                 <select id="sebab" required>
-                    <option value="Kerja Lapangan (Onsite)">Kerja Lapangan (Onsite)</option>
+                    <option value="Onsite">Onsite</option>
                     <option value="Factory Acceptance Test (FAT)">Factory Acceptance Test (FAT)</option>
-                    <option value="Mesyuarat">Mesyuarat</option>
-                    <option value="Kursus">Kursus</option>
-                    <option value="Cuti Rehat/Sakit">Cuti Rehat/Sakit</option>
-                    <option value="Cuti Separuh Hari/Halfday">Cuti Separuh Hari/Halfday</option>
+                    <option value="Meeting">Meeting</option>
+                    <option value="Training">Training</option>
+                    <option value="Annual/Sick Leave">Annual/Sick Leave</option>
+                    <option value="Halfday">Halfday</option>
+                    <option value="Temporary Unavailable">Temporary Unavailable</option>
                 </select>
+                <div id="sessionBox" hidden>
+                    <label for="sesi">Session</label>
+                    <select id="sesi">
+                        <option value="First Session">First Session (8.30 - 1.00)</option>
+                        <option value="Second Session">Second Session (2.00 - 5.00)</option>
+                    </select>
+                </div>
+                <div id="durationBox" hidden>
+                    <label for="tempoh">Duration (starting now)</label>
+                    <select id="tempoh"><option value="15">15 minutes</option><option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1 hour 30 minutes</option><option value="120">2 hours</option></select>
+                </div>
                 <div class="date-row">
                     <div><label for="t1">Start Date</label><input type="date" id="t1" required></div>
                     <div><label for="t2">End Date</label><input type="date" id="t2" required></div>
@@ -461,9 +474,20 @@ document.getElementById('attendanceForm').onsubmit = async (e) => {
     const btn = document.getElementById('subBtn');
     const nama = document.getElementById('nama').value;
     const jawatan = document.getElementById('jawatan').value;
-    const sebab = document.getElementById('sebab').value;
+    let sebab = document.getElementById('sebab').value;
+    syncReasonFields();
     const t1 = document.getElementById('t1').value;
     const t2 = document.getElementById('t2').value;
+
+    if (sebab === 'Halfday') {
+        sebab += ` (${document.getElementById('sesi').value})`;
+    } else if (sebab === 'Temporary Unavailable') {
+        const mins = Number(document.getElementById('tempoh').value);
+        const now = new Date();
+        let end = new Date(now.getTime() + mins * 60000);
+        if (end.getDate() !== now.getDate()) end = new Date(now.setHours(23, 59));
+        sebab += ` (${mins} min, until ${end.toTimeString().slice(0, 5)})`;
+    }
 
     btn.disabled = true;
     btn.innerText = "Updating...";
@@ -494,6 +518,7 @@ document.getElementById('attendanceForm').onsubmit = async (e) => {
 
         showPopup(titleText, msgText, "success", () => {
             document.getElementById('attendanceForm').reset();
+            syncReasonFields();
             document.getElementById('nama').disabled = true;
             showPage('homePage');
         });
@@ -505,6 +530,19 @@ document.getElementById('attendanceForm').onsubmit = async (e) => {
         btn.innerText = "Submit Record"; 
     }
 };
+
+function syncReasonFields() {
+    const reason = document.getElementById('sebab').value;
+    const isTemp = reason === 'Temporary Unavailable';
+    document.getElementById('sessionBox').hidden = reason !== 'Halfday';
+    document.getElementById('durationBox').hidden = !isTemp;
+    ['t1', 't2'].forEach(id => {
+        const el = document.getElementById(id);
+        el.readOnly = isTemp;
+        if (isTemp) el.value = MEStatus.today();
+    });
+}
+document.getElementById('sebab').addEventListener('change', syncReasonFields);
 
 window.onload = loadStaff;
 </script>
