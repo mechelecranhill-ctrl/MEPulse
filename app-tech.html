@@ -784,30 +784,6 @@
             return groups;
         }
 
-        async function archiveRejectedQuotation(workId, actionDate) {
-            try {
-                const checkRes = await fetch(`${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(workId)}&status=eq.QUO-REJ`, { headers: qHeaders });
-                const rows = await checkRes.json();
-                if (rows && rows.length > 0) {
-                    const row = rows[0];
-                    await fetch(`${API_URL}/rest/v1/quotations_history`, {
-                        method: 'POST',
-                        headers: qHeaders,
-                        body: JSON.stringify({
-                            work_id: row.work_id,
-                            contract_id: row.contract_id,
-                            status: row.status,
-                            pdf_url: row.pdf_url,
-                            reject_reason: row.reject_reason,
-                            action_date: actionDate || row.action_date
-                        })
-                    });
-                }
-            } catch (err) {
-                console.error("Failed to archive rejected quotation:", err);
-            }
-        }
-
         let quotationModalInitialized = false;
         let tqCurrentContractSections = {};
         let tqCurrentSelectedSections = [];
@@ -1161,40 +1137,6 @@
         function tqCloseDetectModal() {
             if (tqDetectToast) { tqDetectToast.close(); tqDetectToast = null; }
             tqPendingDetect = null;
-        }
-
-        async function tqCancelStaleRejectedWorkOrder(workId) {
-            try {
-                const res = await fetch(`${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(workId)}&select=*`, { headers: qHeaders });
-                const rows = await res.json();
-                if (!rows || rows.length === 0) return;
-
-                for (const rec of rows) {
-                    if (!['EXEC-REJ', 'HOS-REJ', 'HOD-REJ'].includes(rec.status)) continue;
-
-                    const zeroedBreakdown = {};
-                    Object.keys(rec.section_category || {}).forEach(sec => {
-                        zeroedBreakdown[sec] = { amt: 0, extra: 0 };
-                    });
-
-                    const patchRes = await fetch(`${API_URL}/rest/v1/work_orders?id=eq.${rec.id}`, {
-                        method: 'PATCH',
-                        headers: qHeaders,
-                        body: JSON.stringify({
-                            work_id: `${rec.work_id}-CNX`,
-                            status: 'CANCEL',
-                            section_category: zeroedBreakdown,
-                            additional: 0,
-                            amount_spent: 0
-                        })
-                    });
-                    if (!patchRes.ok) {
-                        console.error(`Failed to auto-cancel stale rejected work_order (id=${rec.id}) for work_id ${workId}: HTTP ${patchRes.status}`);
-                    }
-                }
-            } catch (err) {
-                console.error('Failed to cancel stale rejected work_order for quotation resubmission:', err);
-            }
         }
 
         function assignFileToInput(inputEl, file) {
@@ -1554,6 +1496,21 @@
 
             if(!contractId){ showAppToast('Please select a Contract!', 'error'); return; }
 
+            try {
+                const checkRes = await fetch(`${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(primaryWorkId)}&select=status,indent_id`, { headers: qHeaders });
+                if(!checkRes.ok) throw new Error(await checkRes.text());
+                const open = ['QUOTATION', 'QUO-APP', 'QUO-REJ', 'EXEC-REJ', 'HOS-REJ', 'HOD-REJ', 'INDENT', 'INDENT APPROVED'];
+                const locked = (await checkRes.json()).find(r => r.indent_id || !open.includes(r.status));
+                if(locked){
+                    showAppToast(`Work ID ${primaryWorkId} already exists${locked.indent_id ? ' in an indent' : ' with status ' + locked.status} and cannot be re-registered.`, 'error', 5500);
+                    return;
+                }
+            } catch (checkErr) {
+                console.error(checkErr);
+                showAppToast('Failed to verify Work ID. Please try again.', 'error');
+                return;
+            }
+
             const unitSelect = document.getElementById('tq_unit_id');
             const unitText = unitSelect.options[unitSelect.selectedIndex]?.text || '';
 
@@ -1562,21 +1519,6 @@
             submitBtn.disabled = true; submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
 
             try {
-                await tqCancelStaleRejectedWorkOrder(primaryWorkId);
-
-                if(!tqOverwriteMode){
-                    try {
-                        const rejCheckRes = await fetch(`${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(primaryWorkId)}&status=eq.QUO-REJ&select=*`, { headers: qHeaders });
-                        const rejRows = await rejCheckRes.json();
-                        for (const rejRow of rejRows) {
-                            const actionDate = rejRow.action_date || new Date().toISOString();
-                            await archiveRejectedQuotation(primaryWorkId, actionDate);
-                        }
-                    } catch (archiveErr) {
-                        console.error("Failed to archive old rejected quotation:", archiveErr);
-                    }
-                }
-
                 try {
                     const compiledFile = await tqCompileSelectedFiles();
                     if (!compiledFile) {
@@ -1617,36 +1559,28 @@
                 const tqDescription = (document.getElementById('tq_description').value || '').toUpperCase();
 
                 const tqBreakdown = {};
-                let tqTotalAmount = 0, tqAdditionalTotal = 0;
                 document.querySelectorAll('#tq_breakdown_container .tq_sec_amt').forEach(i => {
                     const sec = i.dataset.sec;
-                    const base = parseFloat(i.dataset.rawValue || 0);
                     const extraInput = document.querySelector(`#tq_breakdown_container .tq_sec_extra[data-sec="${sec}"]`);
-                    const extra = parseFloat(extraInput?.dataset.rawValue || 0);
-                    tqBreakdown[sec] = { amt: base, extra: extra };
-                    tqTotalAmount += base; tqAdditionalTotal += extra;
+                    tqBreakdown[sec] = {
+                        amt: parseFloat(i.dataset.rawValue || 0),
+                        extra: parseFloat(extraInput?.dataset.rawValue || 0)
+                    };
                 });
 
-                const payload = {
-                    work_id: primaryWorkId,
-                    contract_id: contractId,
-                    status: 'QUOTATION',
-                    pdf_url: generatedPdfUrl,
-                    qpd_date: document.getElementById('tq_qpb_date').value || null,
-                    district: tqDistrict,
-                    location: tqLocation,
-                    description: tqDescription,
-                    section_category: tqBreakdown,
-                    additional: tqAdditionalTotal,
-                    amount_spent: tqTotalAmount + tqAdditionalTotal,
-                    reject_reason: null,
-                    action_date: new Date().toISOString()
-                };
-
-                const res = await fetch(`${API_URL}/rest/v1/work_orders?on_conflict=work_id`, {
+                const res = await fetch(`${API_URL}/contracts/${contractId}/quotations`, {
                     method: 'POST',
-                    headers: { ...qHeaders, 'Prefer': 'resolution=merge-duplicates,return=representation' },
-                    body: JSON.stringify(payload)
+                    headers: qHeaders,
+                    body: JSON.stringify({
+                        work_id: primaryWorkId,
+                        pdf_url: generatedPdfUrl,
+                        qpd_date: document.getElementById('tq_qpb_date').value || null,
+                        district: tqDistrict,
+                        location: tqLocation,
+                        description: tqDescription,
+                        section_category: tqBreakdown,
+                        overwrite: tqOverwriteMode
+                    })
                 });
 
                 if (res.ok) {
@@ -1657,8 +1591,8 @@
                 } else {
                     let errBody = null;
                     try { errBody = await res.json(); } catch(_) { }
-                    console.error("Supabase insert error:", errBody);
-                    showAppToast("Failed to save quotation: " + (errBody?.message || errBody?.hint || `HTTP ${res.status}`), 'error');
+                    console.error("Quotation save error:", errBody);
+                    showAppToast("Failed to save quotation: " + (errBody?.error || errBody?.message || errBody?.hint || `HTTP ${res.status}`), 'error');
                 }
             } catch (err) {
                 console.error(err);
@@ -2478,36 +2412,6 @@
             }
         }
 
-        async function woCancelOldRecordsForSaveAsNew(contractId, workIds) {
-            for(const oldWorkId of workIds){
-                try {
-                    const res = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&work_id=eq.${encodeURIComponent(oldWorkId)}`, { headers: qHeaders });
-                    const rows = await res.json();
-                    if(!rows || rows.length === 0) continue;
-                    const rec = rows[0];
-
-                    const zeroedBreakdown = {};
-                    Object.keys(rec.section_category || {}).forEach(sec => {
-                        zeroedBreakdown[sec] = { amt: 0, extra: 0 };
-                    });
-
-                    await fetch(`${API_URL}/rest/v1/work_orders?id=eq.${rec.id}`, {
-                        method: 'PATCH',
-                        headers: qHeaders,
-                        body: JSON.stringify({
-                            work_id: `${oldWorkId}-CNX`,
-                            status: 'CANCEL',
-                            section_category: zeroedBreakdown,
-                            additional: 0,
-                            amount_spent: 0
-                        })
-                    });
-                } catch(err) {
-                    console.error('Failed to cancel old record:', oldWorkId, err);
-                }
-            }
-        }
-
         async function woSubmitBlueform(e) {
             e.preventDefault();
             if (!window.__techPerm?.canManageTech) { showAppToast('Anda tiada kebenaran untuk membuat Blueform.', 'error'); return; }
@@ -2605,11 +2509,6 @@
                     }
                 }
 
-                const stampsByWorkId = {};
-                for(const wid of currentWorkIds){
-                    stampsByWorkId[wid] = await mergeApprovalStamp('work_orders', wid, 'tech_initial');
-                }
-
                 let idsToCancelForSaveAsNew = [];
                 if(woModeSaveAsNew){
                     idsToCancelForSaveAsNew = [...woOriginalLoadedWorkIds];
@@ -2623,24 +2522,10 @@
                     woCurrentWorkSequenceNo = null; sequenceToUse = null;
                 }
 
-                if(!sequenceToUse){
-                    const seqRes = await fetch(`${API_URL}/rest/v1/work_orders?select=sequence_no&contract_id=eq.${contractId}`, { headers: qHeaders });
-                    const seqData = await seqRes.json();
-                    let max = 0;
-                    seqData.forEach(r => {
-                        if(!r.sequence_no || !r.sequence_no.startsWith(areaCode)) return;
-                        const num = parseInt(r.sequence_no.replace(areaCode, ''));
-                        if(num > max) max = num;
-                    });
-                    sequenceToUse = areaCode + String(max + 1).padStart(3, '0');
-                    woCurrentWorkSequenceNo = sequenceToUse;
-                }
-
-                const sharedFields = { contract_id: contractId, sequence_no: sequenceToUse, qpb_date: document.getElementById('wo_qpb_date').value, district: districtSelected };
-                const perWorkIdPayload = {};
+                const items = [];
 
                 document.querySelectorAll('#wo_id_cards_container .wo-id-card').forEach(card => {
-                    const workId = card.dataset.workId; if(!workId) return;
+                    const workId = card.dataset.workId; if(!workId || !currentWorkIds.includes(workId)) return;
         
                     const location = joinLocationPreset(
                         card.querySelector('.wo_card_location_prefix')?.value || 'LRA',
@@ -2649,69 +2534,35 @@
                     const description = (card.querySelector('.wo_card_desc')?.value || '').toUpperCase();
 
                     const breakdown = {};
-                    let totalAmount = 0, additionalTotal = 0;
 
                     card.querySelectorAll('.wo_sec_amt').forEach(i => {
                         const sec = i.dataset.sec;
-                        const base = parseFloat(i.dataset.rawValue || 0);
-                        const extra = parseFloat(card.querySelector(`.wo_sec_extra[data-sec="${woEscapeAttr(sec)}"]`)?.dataset.rawValue || 0);
-                        breakdown[sec] = { amt: base, extra: extra };
-                        totalAmount += base; additionalTotal += extra;
+                        breakdown[sec] = {
+                            amt: parseFloat(i.dataset.rawValue || 0),
+                            extra: parseFloat(card.querySelector(`.wo_sec_extra[data-sec="${woEscapeAttr(sec)}"]`)?.dataset.rawValue || 0)
+                        };
                     });
 
-                    perWorkIdPayload[workId] = {
-                        ...sharedFields,
-                        work_id: workId,
-                        status: 'BLUEFORM',
-                        location: location,
-                        description: description,
-                        section_category: breakdown,
-                        additional: additionalTotal,
-                        amount_spent: totalAmount + additionalTotal
-                    };
+                    items.push({ work_id: workId, location, description, section_category: breakdown });
                 });
 
-                for(const workIdValue of currentWorkIds){
-                    const payload = perWorkIdPayload[workIdValue]; if(!payload) continue;
-                    const stamps = stampsByWorkId[workIdValue];
-                    if (stamps) payload.approval_stamps = stamps;
-                    const checkRes = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&work_id=eq.${encodeURIComponent(workIdValue)}`, { headers: qHeaders });
-                    const existing = await checkRes.json();
-
-                    if(existing.length > 0){
-                        const existingRow = existing[0];
-                        const existingStatus = existingRow.status || '';
-                        const isRejected = existingStatus.includes('REJ');
-
-                        const patchPayload = { ...payload, sequence_no: sequenceToUse, district: districtSelected };
-
-                        if(isRejected){
-                            patchPayload.status = 'BLUEFORM';
-                            patchPayload.reject_reason = null;
-                        }
-
-                        if(!existingRow.blueform_created_at){
-                            patchPayload.blueform_created_at = new Date().toISOString();
-                        }
-
-                        await fetch(`${API_URL}/rest/v1/work_orders?id=eq.${existing[0].id}`, {
-                            method: 'PATCH', headers: qHeaders, body: JSON.stringify(patchPayload)
-                        });
-                    } else {
-                        payload.blueform_created_at = new Date().toISOString();
-                        await fetch(`${API_URL}/rest/v1/work_orders`, {
-                            method: 'POST', headers: qHeaders, body: JSON.stringify(payload)
-                        });
-                    }
-                }
-
-                for(const removedId of woOriginalLoadedWorkIds.filter(id => !currentWorkIds.includes(id))){
-                    await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&work_id=eq.${encodeURIComponent(removedId)}`, { method: 'DELETE', headers: qHeaders });
-                }
-
-                if(idsToCancelForSaveAsNew.length > 0){
-                    await woCancelOldRecordsForSaveAsNew(contractId, idsToCancelForSaveAsNew);
-                }
+                const res = await fetch(`${API_URL}/contracts/${contractId}/work-orders/batch`, {
+                    method: 'POST',
+                    headers: qHeaders,
+                    body: JSON.stringify({
+                        district: districtSelected,
+                        area_code: areaCode,
+                        sequence_no: sequenceToUse,
+                        qpb_date: document.getElementById('wo_qpb_date').value,
+                        stamp: 'tech_initial',
+                        upsert: items,
+                        remove: woOriginalLoadedWorkIds.filter(id => !currentWorkIds.includes(id)),
+                        cancel: idsToCancelForSaveAsNew
+                    })
+                });
+                if(!res.ok) throw new Error(await res.text());
+                sequenceToUse = (await res.json()).sequence_no;
+                woCurrentWorkSequenceNo = sequenceToUse;
 
                 showAppToast(`Successfully registered! Reference No: ${sequenceToUse}`, 'success');
                 closeBlueformModal();
@@ -2719,7 +2570,7 @@
                 fetchTechnicianDashboard();
             } catch (error) {
                 console.error(error);
-                showAppToast('Failed to process sequence number.', 'error');
+                showAppToast('Failed to save Blueform. Nothing was changed.', 'error');
             } finally {
                 submitBtn.disabled = false; submitBtn.innerHTML = originalBtnText;
             }
