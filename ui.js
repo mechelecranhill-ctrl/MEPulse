@@ -105,3 +105,20 @@
   new MutationObserver(q).observe(document.documentElement,{subtree:true,childList:true,characterData:true});
   document.addEventListener('DOMContentLoaded',q);
 })();
+
+/* Skrin besar (monitor 2K/4K, TV, projektor): skala seluruh page berdasarkan 1920x1080 */
+(function () {
+    var root = document.documentElement, k = 1;
+    function fit() {
+        if (!root.hasAttribute('data-scale')) return;
+        k = Math.max(1, Math.min(innerWidth / 1920, innerHeight / 1080));
+        root.style.setProperty('--ui-scale', k);
+    }
+    fit();
+    addEventListener('resize', fit);
+    window.UI.scale = function () { return k; };
+    window.UI.rect = function (el) {
+        var r = el.getBoundingClientRect();
+        return { top: r.top / k, bottom: r.bottom / k, left: r.left / k, right: r.right / k, width: r.width / k, height: r.height / k };
+    };
+})();
