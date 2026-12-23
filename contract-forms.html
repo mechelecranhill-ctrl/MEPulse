@@ -772,13 +772,6 @@
         } catch (_) {}
     }
 
-    async function recomputeClaims(contractId) {
-        if (!contractId) return;
-        try {
-            await fetch(`${API_URL}/recompute-claims?contract_id=${encodeURIComponent(contractId)}`, { method: 'POST' });
-        } catch (e) { console.error('recomputeClaims failed:', e); }
-    }
-
     let isLoading = false;
     let isReloading = false;
 
@@ -979,104 +972,42 @@
                     currentWorkSequenceNo = null; sequenceToUse = null;
                 }
 
-                if(!sequenceToUse){
-                    const seqRes = await fetch(`${API_URL}/rest/v1/work_orders?select=sequence_no&contract_id=eq.${contractId}`, {headers});
-                    const seqData = await seqRes.json();
-                    let max = 0;
-                    seqData.forEach(r=>{
-                        if(!r.sequence_no || !r.sequence_no.startsWith(areaCode)) return;
-                        const num = parseInt(r.sequence_no.replace(areaCode,''));
-                        if(num>max) max=num;
-                    });
-                    sequenceToUse = areaCode + String(max+1).padStart(3,'0');
-                    currentWorkSequenceNo = sequenceToUse;
-                }
-
-                const sharedFields = { contract_id: contractId, sequence_no: sequenceToUse, qpb_date: document.getElementById("w_qpb_date").value, district: districtSelected };
-                const perWorkIdPayload = {};
+                const items = [];
 
                 document.querySelectorAll('#w_id_cards_container .w-id-card').forEach(card=>{
-                    const workId = card.dataset.workId; if(!workId) return;
-                    const location = card.querySelector('.w_card_location')?.value || '';
-                    const description = card.querySelector('.w_card_desc')?.value || '';
-
+                    const workId = card.dataset.workId; if(!workId || !currentWorkIds.includes(workId)) return;
                     const breakdown = {};
-                    let totalAmount = 0, additionalTotal = 0;
 
                     card.querySelectorAll('.w_sec_amt').forEach(i=>{
                         const sec = i.dataset.sec;
-                        const base = parseFloat(i.dataset.rawValue || 0);
-                        const extra = parseFloat(card.querySelector(`.w_sec_extra[data-sec="${escapeAttr(sec)}"]`)?.dataset.rawValue || 0);
-                        breakdown[sec] = { amt: base, extra: extra };
-                        totalAmount += base; additionalTotal += extra;
+                        breakdown[sec] = {
+                            amt: parseFloat(i.dataset.rawValue || 0),
+                            extra: parseFloat(card.querySelector(`.w_sec_extra[data-sec="${escapeAttr(sec)}"]`)?.dataset.rawValue || 0)
+                        };
                     });
 
-                    perWorkIdPayload[workId] = { 
-                        ...sharedFields, 
-                        work_id: workId, 
-                        status: 'BLUEFORM',
-                        location: location, 
-                        description: description, 
-                        section_category: breakdown, 
-                        additional: additionalTotal, 
-                        amount_spent: totalAmount + additionalTotal 
-                    };
+                    items.push({
+                        work_id: workId,
+                        location: card.querySelector('.w_card_location')?.value || '',
+                        description: card.querySelector('.w_card_desc')?.value || '',
+                        section_category: breakdown
+                    });
                 });
 
-                const inList = currentWorkIds.map(id => encodeURIComponent(id)).join(',');
-                const checkRes = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&work_id=in.(${inList})&select=id,work_id,status,blueform_created_at`, { headers });
-                const existingRows = await checkRes.json();
-                const existingMap = {};
-                (Array.isArray(existingRows) ? existingRows : []).forEach(r => { existingMap[r.work_id] = r; });
-
-                const nowIso = new Date().toISOString();
-                try {
-                    for(const workIdValue of currentWorkIds){
-                        const payload = perWorkIdPayload[workIdValue]; if(!payload) continue;
-                        const existing = existingMap[workIdValue];
-                        let wr;
-
-                        if(existing){
-                            const isRejected = (existing.status || '').includes('REJ');
-
-                            const patchPayload = {
-                                ...payload,
-                                sequence_no: sequenceToUse,
-                                district: districtSelected
-                            };
-
-                            if(isRejected){
-                                patchPayload.status = 'BLUEFORM';
-                                patchPayload.reject_reason = null;
-                                patchPayload.revision_in_progress = false;
-                            }
-
-                            if(!existing.blueform_created_at){
-                                patchPayload.blueform_created_at = nowIso;
-                            }
-
-                            wr = await fetch(`${API_URL}/rest/v1/work_orders?id=eq.${existing.id}&nosync=1`, {
-                                method: 'PATCH', headers, body: JSON.stringify(patchPayload)
-                            });
-                        }else{
-                            payload.created_at = nowIso;
-                            payload.blueform_created_at = nowIso;
-                            wr = await fetch(`${API_URL}/rest/v1/work_orders?nosync=1`, {
-                                method: 'POST', headers, body: JSON.stringify(payload)
-                            });
-                        }
-
-                        if(!wr.ok) throw new Error(await wr.text());
-                    }
-
-                    const removed = originalLoadedWorkIds.filter(id => !currentWorkIds.includes(id));
-                    if(removed.length){
-                        const rmList = removed.map(id => encodeURIComponent(id)).join(',');
-                        await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${contractId}&work_id=in.(${rmList})&nosync=1`, { method: 'DELETE', headers });
-                    }
-                } finally {
-                    await recomputeClaims(contractId);
-                }
+                const res = await fetch(`${API_URL}/contracts/${contractId}/work-orders/batch`, {
+                    method: 'POST', headers,
+                    body: JSON.stringify({
+                        district: districtSelected,
+                        area_code: areaCode,
+                        sequence_no: sequenceToUse,
+                        qpb_date: document.getElementById("w_qpb_date").value,
+                        upsert: items,
+                        remove: originalLoadedWorkIds.filter(id => !currentWorkIds.includes(id))
+                    })
+                });
+                if(!res.ok) throw new Error(await res.text());
+                sequenceToUse = (await res.json()).sequence_no;
+                currentWorkSequenceNo = sequenceToUse;
 
                 await showPopup(`Berjaya didaftar! No. Rujukan: ${sequenceToUse}`, 'success');
                 reloadPage();
@@ -1563,19 +1494,15 @@
         const penalty = parseFloat(document.getElementById('i_penalty').dataset.rawValue || 0);
 
         const payload = { contract_id: cId, interim_no: iNo, date_received: iDate, salvage_value: salvage, performance_guarantee_sum: pg, tax: taxAmount, penalty: penalty, claim_breakdown: breakdown, claim_amount: total, net_amount: total - salvage - pg + taxAmount - penalty };
-        let res = currentInterimId ? await fetch(`${API_URL}/rest/v1/interims?id=eq.${currentInterimId}&nosync=1`, { method:'PATCH', headers, body: JSON.stringify(payload) }) : await fetch(`${API_URL}/rest/v1/interims?nosync=1`, { method:'POST', headers, body: JSON.stringify(payload) });
+        let res = currentInterimId ? await fetch(`${API_URL}/rest/v1/interims?id=eq.${currentInterimId}`, { method:'PATCH', headers, body: JSON.stringify(payload) }) : await fetch(`${API_URL}/rest/v1/interims`, { method:'POST', headers, body: JSON.stringify(payload) });
 
         if(res.ok){
-            try {
-                if (attachedWorkOrders.length) {
-                    const inList = attachedWorkOrders.map(id => encodeURIComponent(id)).join(',');
-                    const wr = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${cId}&work_id=in.(${inList})&nosync=1`, {
-                        method: 'PATCH', headers, body: JSON.stringify({ interim_no: iNo, status: 'CLAIMED' })
-                    });
-                    if (!wr.ok) await showPopup(await wr.text(), 'error');
-                }
-            } finally {
-                await recomputeClaims(cId);   
+            if (attachedWorkOrders.length) {
+                const inList = attachedWorkOrders.map(id => encodeURIComponent(id)).join(',');
+                const wr = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${cId}&work_id=in.(${inList})`, {
+                    method: 'PATCH', headers, body: JSON.stringify({ interim_no: iNo, status: 'CLAIMED' })
+                });
+                if (!wr.ok) await showPopup(await wr.text(), 'error');
             }
             await showPopup(currentInterimId ? "Interim berjaya dikemaskini!" : "Interim berjaya direkodkan!", 'success'); reloadPage();
         } else { await showPopup(await res.text(), 'error'); }
@@ -1829,7 +1756,7 @@
                 works.filter(w=>w.sequence_no===oldSeq).forEach(w=>{ bulk.push({ id:w.id, sequence_no: areaCode + String(i+1).padStart(3,"0"), district:district }); });
             });
         });
-        if(bulk.length) await fetch(`${API_URL}/rest/v1/work_orders?nosync=1`, { method:"POST", headers:{...headers, Prefer:"resolution=merge-duplicates"}, body:JSON.stringify(bulk) });
+        if(bulk.length) await fetch(`${API_URL}/rest/v1/work_orders`, { method:"POST", headers:{...headers, Prefer:"resolution=merge-duplicates"}, body:JSON.stringify(bulk) });
     }
 
     function centerActiveForm(btn) { if(window.innerWidth <= 768) { btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); } }
