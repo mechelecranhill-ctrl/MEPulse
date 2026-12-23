@@ -121,6 +121,23 @@ body.section-soon .cs-start{display:none}
 .active .pump{stroke:#fff}.active .pump .body{fill:var(--hz)}
 .detail-panel,.detail-search{border-color:#CBD5E1}
 @media (max-width:900px){.cs-header{padding:calc(10px + env(safe-area-inset-top,0px)) 16px 8px 70px}.section-list{margin:0 10px calc(10px + env(safe-area-inset-bottom,0px));padding:8px}.info-card{border-radius:26px}.detail-panel{border-radius:30px 30px 0 0}}
+.has-tip{text-decoration:none}
+.has-tip::after{content:"\f05a";font-family:"Font Awesome 6 Free";font-weight:900;margin-left:6px;color:var(--hz)}
+@media (min-width:901px){
+ .cs-main{grid-template-columns:1fr minmax(320px,42%)}
+ .hero-img{height:calc(100% + 44px);bottom:4px}
+ .info-card{position:relative;overflow:hidden}
+ .detail-panel{position:absolute;inset:0;width:100%;border:0}
+}
+@media (max-width:900px){
+ .axis,.trace{display:none}
+ .cs-center{grid-template-columns:minmax(0,1fr) 46%}
+ .cs-stage{height:240px}
+ .cs-name{font-size:clamp(1.25rem,6.6vw,3rem)}
+ .section-list{overflow:hidden;gap:4px;padding:6px}
+ .section-link{flex:1 1 0;min-width:0;padding:8px 0;font-size:clamp(.5rem,2.5vw,.75rem)}
+ .pump{width:100%;max-width:58px;height:40px}
+}
 </style>
 
     <link rel="stylesheet" href="sidebar.css">
@@ -541,11 +558,35 @@ function openDashboard() {
 
 startButton.addEventListener("click", openDashboard);
 
+async function fetchClosing(ids){
+    const map = {};
+    try {
+        for (let i = 0; i < ids.length; i += 80) {
+            const part = ids.slice(i, i + 80).map(encodeURIComponent).join(",");
+            const r = await fetch(`${API_URL}/rest/v1/contract_closing?contract_id=in.(${part})&select=contract_id,cpc_status,cmgd_date,sfa_date`);
+            if (!r.ok) throw new Error("Closing HTTP " + r.status);
+            (await r.json()).forEach(row => { map[row.contract_id] = row; });
+        }
+    } catch (e) {
+        console.warn("Unable to load contract_closing:", e);
+        return null;
+    }
+    return map;
+}
+
 async function loadSections(){
     try {
         const sections = await fetch(
             `${API_URL}/rest/v1/me_sections?select=*,units(*,contract(id,contract_code,contract_name,contract_start,contract_end,contract_sum,contract_sections_breakdown,vo_breakdown,claim_usage_summary))`
         ).then(r => r.json());
+
+        const closing = await fetchClosing(sections.flatMap(sec => (sec.units || []).flatMap(u => (u.contract || []).map(c => c.id))));
+        sections.forEach(sec => (sec.units || []).forEach(u => (u.contract || []).forEach(c => {
+            const x = closing && closing[c.id];
+            // ongoing = belum ada CPC, CMGD dan SFA; null jika status tak dapat dibaca
+            c.hasCpc = String((x && x.cpc_status) || "").toUpperCase() === "COMPLETED";
+            c.isOpen = closing ? !(x && (String(x.cpc_status || "").toUpperCase() === "COMPLETED" || x.cmgd_date || x.sfa_date)) : null;
+        })));
 
         items = sections.map(sec => ({
             id: sec.id,
@@ -615,7 +656,7 @@ function update() {
             if (isFinancialDeficitRisk(c)) currentLists.risk.push(c);
 
             if (tarikhTamat < hariIni) {
-                currentLists.cpc.push(c);
+                if (!c.hasCpc) currentLists.cpc.push(c);
             } else if (tarikhTamat <= enamBulanLagi) {
                 currentLists.renewal.push(c);
             } else {
@@ -676,13 +717,11 @@ function renderStats(){
         ["cpc", "Ready for closing", "#6932b0", L.cpc],
         ["risk", "Deficit risk (S.O.R)", "#b3261e", L.risk]
     ];
-    const n = L.renewal.length, c = L.cpc.length, r = L.risk.length;
-    const say = (k, one, many) => k + " " + (k === 1 ? one : many);
-    cardTitle.textContent =
-        n ? say(n, "contract needs", "contracts need") + " renewal within 6 months." :
-        r ? say(r, "contract is", "contracts are") + " at deficit risk." :
-        c ? say(c, "contract is", "contracts are") + " waiting to be closed." :
-        "Nothing needs action right now.";
+    const contracts = items[index].units.flatMap(u => u.contract || []);
+    const open = contracts.filter(x => x.isOpen).length;
+    cardTitle.textContent = contracts.some(x => x.isOpen === null)
+        ? "Closing status could not be loaded."
+        : open + (open === 1 ? " ongoing contract." : " ongoing contracts.");
 
     // skala masa: 12 bulan lepas hingga 24 bulan depan
     const M = 2629800000, now = Date.now();
