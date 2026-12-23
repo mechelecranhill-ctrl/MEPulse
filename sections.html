@@ -149,6 +149,26 @@ body.section-soon .cs-start{display:none}
  .meters{gap:6px}.cs-stat{min-height:0;padding:6px 10px}.cs-stat b{font-size:1.5rem}.cs-stat span{margin-top:0}
  .cs-start{margin-top:8px;min-height:44px}
 }
+.nm-short{display:none}
+.pump .tick{fill:none;stroke:#565a7a;stroke-width:5;stroke-linecap:round}
+.pump .level{fill:#8a8d86;stroke:none;transform-box:fill-box;transform-origin:bottom}
+.pump .bars path{stroke-width:5;transform-box:fill-box;transform-origin:bottom}
+.pump .hook{transform-box:fill-box;transform-origin:top center}
+.active .pump:has(.tick,.level,.hook,.bars){animation:none}
+.active .pump .tick{stroke:#16a34a;stroke-dasharray:30;animation:tick 1.4s var(--ease) infinite}
+.active .pump .level{fill:#38bdf8;animation:fill 1.8s ease-in-out infinite alternate}
+.active .pump .hook{animation:swing 1.2s ease-in-out infinite alternate}
+.active .pump .bars path{animation:bar .8s ease-in-out infinite alternate}
+.active .pump .bars path:nth-child(1){animation-delay:-.4s}
+@keyframes tick{0%{stroke-dashoffset:30}45%,100%{stroke-dashoffset:0}}
+@keyframes fill{from{transform:scaleY(.2)}}@keyframes swing{from{rotate:8deg}to{rotate:-8deg}}@keyframes bar{from{scale:1 .5}}
+@media (max-width:900px){
+ .nm-full{display:none}.nm-short{display:inline}
+ .section-link{font-size:clamp(.625rem,2.8vw,.8125rem)}
+ .info-card{height:304px}
+ #cardDesc{flex:1}
+}
+@media (max-width:900px) and (max-height:700px){.info-card{height:252px}}
 </style>
 
     <link rel="stylesheet" href="sidebar.css">
@@ -611,12 +631,17 @@ async function loadSections(){
     }
 }
 
+const ICONS = {"SELENGGARA": "<svg class=\"pump\" viewBox=\"0 0 76 52\" aria-hidden=\"true\"><path class=\"body\" d=\"M4 46h68v5H4z\"/><rect class=\"body\" x=\"6\" y=\"18\" width=\"28\" height=\"24\" rx=\"4\"/><path d=\"M12 19v22M18 19v22M24 19v22\"/><rect class=\"body\" x=\"34\" y=\"26\" width=\"8\" height=\"8\"/><path class=\"body\" d=\"M50 4h12v20H50z\"/><circle class=\"body\" cx=\"54\" cy=\"30\" r=\"16\"/><circle cx=\"54\" cy=\"30\" r=\"10\" fill=\"#fff\"/><path class=\"fan\" d=\"M54 30c-2-10 8-10 6-3zM54 30c10-2 10 8 3 6zM54 30c2 10-8 10-6 3zM54 30c-10 2-10-8-3-6z\"/><circle class=\"led\" cx=\"12\" cy=\"12\" r=\"4\"/><path class=\"water\" d=\"M56 4v-5h20\"/></svg>", "PEMATUHAN": "<svg class=\"pump\" viewBox=\"0 0 76 52\" aria-hidden=\"true\"><rect class=\"body\" x=\"20\" y=\"6\" width=\"36\" height=\"44\" rx=\"4\"/><rect x=\"25\" y=\"12\" width=\"26\" height=\"33\" fill=\"#fff\"/><rect class=\"body\" x=\"30\" y=\"2\" width=\"16\" height=\"9\" rx=\"2\"/><path class=\"tick\" d=\"M30 29l6 7 11-14\"/><circle class=\"led\" cx=\"62\" cy=\"10\" r=\"4\"/></svg>", "ASET": "<svg class=\"pump\" viewBox=\"0 0 76 52\" aria-hidden=\"true\"><path d=\"M24 34l-5 16M52 34l5 16M38 36v14\"/><rect class=\"body\" x=\"18\" y=\"8\" width=\"40\" height=\"28\" rx=\"5\"/><rect x=\"24\" y=\"13\" width=\"28\" height=\"18\" fill=\"#fff\"/><rect class=\"level\" x=\"25\" y=\"14\" width=\"26\" height=\"16\"/><path class=\"body\" d=\"M22 8q16-10 32 0z\"/><circle class=\"led\" cx=\"66\" cy=\"12\" r=\"4\"/></svg>", "PROJEK": "<svg class=\"pump\" viewBox=\"0 0 76 52\" aria-hidden=\"true\"><path class=\"body\" d=\"M14 8h9v42h-9zM4 8h68v7H4z\"/><path class=\"body\" d=\"M4 15h10v9H4z\"/><path d=\"M14 20l9 9-9 9 9 9M8 50h22\"/><g class=\"hook\"><path d=\"M54 15v18\"/><rect class=\"body\" x=\"46\" y=\"33\" width=\"16\" height=\"11\" rx=\"2\"/></g><circle class=\"led\" cx=\"19\" cy=\"4\" r=\"3\"/></svg>", "ADMIN": "<svg class=\"pump\" viewBox=\"0 0 76 52\" aria-hidden=\"true\"><rect class=\"body\" x=\"10\" y=\"4\" width=\"56\" height=\"36\" rx=\"4\"/><rect x=\"15\" y=\"9\" width=\"46\" height=\"26\" fill=\"#fff\"/><g class=\"bars\"><path d=\"M22 31V23M32 31V16M42 31V20M52 31V13\"/></g><path class=\"body\" d=\"M32 40h12l3 10H29z\"/><circle class=\"led\" cx=\"70\" cy=\"8\" r=\"4\"/></svg>"};
+
 function buildNav(){
     sectionList.innerHTML = "";
     items.forEach((item, i) => {
         const btn = document.createElement("button");
         btn.className = "section-link";
-        btn.innerHTML = `<svg class="pump" viewBox="0 0 76 52" aria-hidden="true"><path class="body" d="M4 46h68v5H4z"/><rect class="body" x="6" y="18" width="28" height="24" rx="4"/><path d="M12 19v22M18 19v22M24 19v22"/><rect class="body" x="34" y="26" width="8" height="8"/><path class="body" d="M50 4h12v20H50z"/><circle class="body" cx="54" cy="30" r="16"/><circle cx="54" cy="30" r="10" fill="#fff"/><path class="fan" d="M54 30c-2-10 8-10 6-3zM54 30c10-2 10 8 3 6zM54 30c2 10-8 10-6 3zM54 30c-10 2-10-8-3-6z"/><circle class="led" cx="12" cy="12" r="4"/><path class="water" d="M56 4v-5h20"/></svg><span>${escHtml(splitSectionName(item.title).main)}</span>`;
+        const full = splitSectionName(item.title).main;
+        const key = Object.keys(ICONS).find(k => item.title.toUpperCase().includes(k));
+        btn.innerHTML = `${ICONS[key] || ICONS.SELENGGARA}<span class="nm-full">${escHtml(full)}</span><span class="nm-short">${key ? key[0] + key.slice(1).toLowerCase() : escHtml(full)}</span>`;
+        btn.setAttribute("aria-label", full);
         btn.addEventListener("click", () => goTo(i));
         sectionList.appendChild(btn);
     });
