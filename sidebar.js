@@ -65,6 +65,8 @@ class AppSidebar extends HTMLElement {
                     </div>
                 </div>
 
+                <a href="userdirectory.html" class="menu-link">User Directory</a>
+
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>
             </div>
 
