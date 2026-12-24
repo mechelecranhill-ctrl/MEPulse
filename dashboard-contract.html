@@ -1684,80 +1684,24 @@ window.appConfirm = appConfirm;
         if (activeCard) activeCard.classList.add('active');
     }
 
-    const IDB_NAME = 'me-connect-cache';
-    const IDB_STORE = 'work_orders';
+    const analysisUrls = id => [
+        `${API_URL}/rest/v1/work_orders?contract_id=eq.${id}&indent_id=is.null&status=not.in.(CANCEL,REJ,EXEC-REJ,HOS-REJ,HOD-REJ,QUOTATION,QUO-APP,QUO-REJ)&select=interim_no,section_category,status,qpb_date`,
+        `${API_URL}/rest/v1/interims?contract_id=eq.${id}&order=date_received.asc&select=interim_no,claim_breakdown,net_amount,claim_amount,claim_date`
+    ];
 
-    function idbOpen() {
-        return new Promise((resolve, reject) => {
-            const req = indexedDB.open(IDB_NAME, 1);
-            req.onupgradeneeded = () => req.result.createObjectStore(IDB_STORE, { keyPath: 'contract_id' });
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => reject(req.error);
-        });
-    }
-
-    async function idbGet(key) {
-        const db = await idbOpen();
-        return new Promise((resolve, reject) => {
-            const r = db.transaction(IDB_STORE).objectStore(IDB_STORE).get(key);
-            r.onsuccess = () => resolve(r.result || null);
-            r.onerror = () => reject(r.error);
-        });
-    }
-
-    async function idbPut(value) {
-        const db = await idbOpen();
-        return new Promise((resolve, reject) => {
-            const tx = db.transaction(IDB_STORE, 'readwrite');
-            tx.objectStore(IDB_STORE).put(value);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => reject(tx.error);
-        });
-    }
+    UI.watchData(() => currentContract && analysisUrls(currentContract.id), headers, async () => {
+        const wasFlipped = document.getElementById('analysis-panel').classList.contains('flipped');
+        await openAnalysis(currentContract);
+        if (wasFlipped) {
+            document.getElementById('analysis-panel').classList.add('flipped');
+            loadUsageEmbedded();
+        }
+    });
 
     async function getAnalysisData(contract) {
-        const fp = contract.claim_usage_summary?.updated_at || null;
-        let cached = null;
-
-        try {
-            cached = await idbGet(contract.id);
-        } catch (e) {}
-
-        if (fp && cached && cached.fp === fp) {
-            return { wo: cached.wo, interims: cached.interims };
-        }
-
-        const [resW, resI] = await Promise.all([
-            fetch(
-                `${API_URL}/rest/v1/work_orders?contract_id=eq.${contract.id}&indent_id=is.null&status=not.in.(CANCEL,REJ,EXEC-REJ,HOS-REJ,HOD-REJ,QUOTATION,QUO-APP,QUO-REJ)&select=interim_no,section_category,status,qpb_date`,
-                { headers }
-            ),
-            fetch(
-                `${API_URL}/rest/v1/interims?contract_id=eq.${contract.id}&order=date_received.asc&select=interim_no,claim_breakdown,net_amount,claim_amount,claim_date`,
-                { headers }
-            )
-        ]);
-
-        if (!resW.ok) throw new Error(`WO HTTP ${resW.status}`);
-        if (!resI.ok) throw new Error(`Interim HTTP ${resI.status}`);
-
-        const rawWO = await resW.json();
-        const wo = rawWO.map(w => {
-            if (w.status && w.status.toLowerCase() === 'claimed') {
-                w.status = 'CLAIMED';
-            }
-            return w;
-        });
-
-        const interims = await resI.json();
-
-        if (fp) {
-            try {
-                await idbPut({ contract_id: contract.id, fp, wo, interims, saved: Date.now() });
-            } catch (e) {}
-        }
-
-        return { wo, interims };
+        const [w, i] = await Promise.all(analysisUrls(contract.id).map(url => UI.cachedJson(url, headers)));
+        const wo = w.data.map(row => row.status && row.status.toLowerCase() === 'claimed' ? { ...row, status: 'CLAIMED' } : row);
+        return { wo, interims: i.data };
     }
 
     function triggerSubtlePeek() {
@@ -1792,15 +1736,6 @@ window.appConfirm = appConfirm;
         // Cetuskan kesan pusingan kecil (subtle peek) sekali sahaja
         triggerSubtlePeek();
 
-        if (cacheAnalysis[contract.id]) {
-            currentWO = cacheAnalysis[contract.id].wo;
-            currentInterims = cacheAnalysis[contract.id].interims;
-            selectedSections = (currentContract.selected_sections && currentContract.selected_sections.length > 0)
-                ? [...currentContract.selected_sections]
-                : Object.keys(currentContract.contract_sections_breakdown || {});
-            renderUI(currentInterims);
-            return;
-        }
 
         currentWO = [];
         currentInterims = [];
@@ -1810,7 +1745,6 @@ window.appConfirm = appConfirm;
             currentWO = data.wo;
             currentInterims = data.interims;
 
-            cacheAnalysis[contract.id] = { wo: currentWO, interims: currentInterims };
 
             selectedSections = (currentContract.selected_sections && currentContract.selected_sections.length > 0)
                 ? [...currentContract.selected_sections]

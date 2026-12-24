@@ -1169,73 +1169,14 @@ function sortWorkOrders(data, areaPriority){
     });
 }
 
-const USAGE_IDB_NAME = 'me-connect-cache-usage';
-const USAGE_IDB_STORE = 'usage';
+const usageUrls = id => [
+    `${API_URL}/rest/v1/work_orders?contract_id=eq.${id}&select=id,contract_id,work_id,status,section_category,additional,amount_spent,qpb_date,blueform_created_at,created_at,district,sequence_no,interim_no,location,description,pdf_url`,
+    `${API_URL}/rest/v1/interims?contract_id=eq.${id}&order=date_received.asc`
+];
 
-function usageIdbOpen() {
-    return new Promise((resolve, reject) => {
-        const req = indexedDB.open(USAGE_IDB_NAME, 1);
-        req.onupgradeneeded = () =>
-            req.result.createObjectStore(USAGE_IDB_STORE, { keyPath: 'contract_id' });
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-    });
-}
-
-async function usageIdbGet(key) {
-    const db = await usageIdbOpen();
-    return new Promise((resolve, reject) => {
-        const r = db.transaction(USAGE_IDB_STORE).objectStore(USAGE_IDB_STORE).get(key);
-        r.onsuccess = () => resolve(r.result || null);
-        r.onerror = () => reject(r.error);
-    });
-}
-
-async function usageIdbPut(value) {
-    const db = await usageIdbOpen();
-    return new Promise((resolve, reject) => {
-        const tx = db.transaction(USAGE_IDB_STORE, 'readwrite');
-        tx.objectStore(USAGE_IDB_STORE).put(value);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-    });
-}
-
-async function getUsageData(id, contract) {
-
-    const fp = contract.claim_usage_summary?.updated_at || null;
-
-    let cached = null;
-    try { cached = await usageIdbGet(contract.id); } catch (e) {}
-
-    if (fp && cached && cached.fp === fp) {
-        return { works: cached.works, interims: cached.interims };
-    }
-
-    const [woRes, intRes] = await Promise.all([
-        fetch(
-        `${API_URL}/rest/v1/work_orders?contract_id=eq.${id}&select=id,contract_id,work_id,status,section_category,additional,amount_spent,qpb_date,blueform_created_at,created_at,district,sequence_no,interim_no,location,description,pdf_url`,
-        { headers }
-    ),
-        fetch(`${API_URL}/rest/v1/interims?contract_id=eq.${id}&order=date_received.asc`, { headers })
-    ]);
-
-    const works = await woRes.json();
-    const interims = await intRes.json();
-
-    if (fp) {
-        try {
-            await usageIdbPut({
-                contract_id: contract.id,
-                fp,
-                works,
-                interims,
-                saved: Date.now()
-            });
-        } catch (e) {}
-    }
-
-    return { works, interims };
+async function getUsageData(id) {
+    const [w, i] = await Promise.all(usageUrls(id).map(url => UI.cachedJson(url, headers)));
+    return { works: w.data, interims: i.data };
 }
 
 function renderContractInfo(c){
@@ -1265,6 +1206,9 @@ function renderContractInfo(c){
         </div>`;
 }
 
+let loadedContract = null;
+UI.watchData(() => loadedContract && usageUrls(loadedContract.id), headers, () => loadSingleContract(loadedContract.id));
+
 async function loadSingleContract(id){
     currentContractId = id;
     loadSettings(id);
@@ -1282,8 +1226,9 @@ async function loadSingleContract(id){
         document.getElementById('viewTitle').innerText = c.contract_code;
         document.getElementById('viewSubtitle').innerText = c.contract_name;
         renderContractInfo(c);
+        loadedContract = c;
 
-        const { works: rawWorks, interims } = await getUsageData(id, c);
+        const { works: rawWorks, interims } = await getUsageData(id);
         allWorks = rawWorks.filter(w => {
             if (['QUOTATION', 'QUO-APP', 'QUO-REJ'].includes((w.status || '').toUpperCase().trim())) return false;
             // INDENT / INDENT APPROVED yang tak pernah ada blueform -> jangan paparkan

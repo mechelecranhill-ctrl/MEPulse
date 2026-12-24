@@ -122,3 +122,64 @@
         return { top: r.top / k, bottom: r.bottom / k, left: r.left / k, right: r.right / k, width: r.width / k, height: r.height / k };
     };
 })();
+
+/* Cache IndexedDB disahkan dengan ETag: server jawab 304 kalau data sama, jadi padam manual pun dikesan */
+(function () {
+    let dbp;
+    function db() {
+        return dbp || (dbp = new Promise((ok, fail) => {
+            const r = indexedDB.open('me-connect-etag', 1);
+            r.onupgradeneeded = () => r.result.createObjectStore('responses', { keyPath: 'url' });
+            r.onsuccess = () => { r.result.onversionchange = () => { r.result.close(); dbp = null; }; ok(r.result); };
+            r.onerror = () => fail(r.error);
+        }));
+    }
+    async function store(mode, action) {
+        try {
+            const d = await db();
+            return await new Promise((ok, fail) => {
+                const q = action(d.transaction('responses', mode).objectStore('responses'));
+                q.onsuccess = () => ok(q.result);
+                q.onerror = () => fail(q.error);
+            });
+        } catch (_) { return undefined; }   // tiada IndexedDB: terus guna network
+    }
+
+    async function cachedJson(url, headers) {
+        const hit = await store('readonly', s => s.get(url));
+        const h = new Headers(headers || {});
+        if (hit) h.set('If-None-Match', hit.etag);
+        let res;
+        try {
+            res = await fetch(url, { headers: h, cache: 'no-store' });
+        } catch (err) {
+            if (hit) return { data: hit.data, changed: false, offline: true };
+            throw err;
+        }
+        if (res.status === 304 && hit) return { data: hit.data, changed: false };
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const etag = res.headers.get('ETag');
+        if (etag) await store('readwrite', s => s.put({ url, etag, data }));
+        return { data, changed: !hit || hit.etag !== etag };
+    }
+
+    /* bila user kembali ke tab: semak semula, muat semula hanya kalau ada perubahan */
+    function watchData(urls, headers, reload) {
+        let last = 0, busy = false;
+        async function check() {
+            const list = urls();
+            if (!list || busy || document.visibilityState !== 'visible' || Date.now() - last < 5000) return;
+            busy = true; last = Date.now();
+            try {
+                const results = await Promise.all(list.map(url => cachedJson(url, headers)));
+                if (results.some(r => r.changed)) await reload();
+            } catch (_) { /* kekalkan data sedia ada */ }
+            finally { busy = false; }
+        }
+        document.addEventListener('visibilitychange', check);
+        window.addEventListener('focus', check);
+    }
+
+    Object.assign(window.UI, { cachedJson, watchData });
+})();
