@@ -25,7 +25,7 @@
         const res = await fetch(api + "/mfa/verify", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...body, mfaToken: d.mfaToken, id: cred.id, clientDataJSON: enc(cred.response.clientDataJSON) })
+            body: JSON.stringify({ ...body, tac: d.tac, mfaToken: d.mfaToken, id: cred.id, clientDataJSON: enc(cred.response.clientDataJSON) })
         });
         return res.json();
     }
@@ -36,6 +36,7 @@
         box.innerHTML = `<div style="background:#fff;color:#111;border-radius:20px;padding:24px;max-width:340px;text-align:center;font-family:inherit">
             <h3 style="margin:0 0 8px">${d.mfa === "register" ? "Daftar peranti ini" : "Sahkan identiti anda"}</h3>
             <p style="margin:0 0 16px;font-size:14px">Guna cap jari, muka atau PIN peranti.</p>
+            ${d.needTac ? `<input data-tac inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="TAC dari emel" style="width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:18px">` : ""}
             <p data-msg style="color:#b91c1c;font-size:13px"></p>
             <button type="button" data-ok style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Teruskan</button>
             <button type="button" data-no style="width:100%;padding:10px;border:0;background:none;color:#555">Batal</button></div>`;
@@ -45,7 +46,13 @@
         box.querySelector("[data-no]").onclick = () => done({ error: "Pengesahan dibatalkan" });
         ok.onclick = async () => {
             ok.disabled = true;
-            try { done(await run(api, d)); }
+            try {
+                const tac = box.querySelector("[data-tac]")?.value.trim();
+                if (d.needTac && !/^\d{6}$/.test(tac)) { box.querySelector("[data-msg]").textContent = "Masukkan TAC 6 digit."; ok.disabled = false; return; }
+                const out = await run(api, { ...d, tac });
+                if (d.needTac && out.error) { box.querySelector("[data-msg]").textContent = out.error; ok.disabled = false; return; }
+                done(out);
+            }
             catch (e) { box.querySelector("[data-msg]").textContent = "Tidak berjaya. Cuba lagi."; ok.disabled = false; }
         };
     });

@@ -847,6 +847,7 @@ function staffCardHtml(s, isActing = false, actingType = "", targetId = null) {
                         <i class="fa fa-sitemap"></i>
                     </button>
                     ` : ''}
+                    ${isAdminToken() ? `<button class="icon-btn" title="Reset peranti (hantar TAC)" onclick="resetDevice('${s.id}')"><i class="fa fa-key"></i></button>` : ''}
                     <button class="icon-btn edit-btn" onclick="editStaff('${s.id}')">
                         <i class="fa fa-pen"></i>
                     </button>
@@ -1517,5 +1518,25 @@ async function deleteStaff(id, name) {
 }
 </script>
 
+<script>
+function isAdminToken() {
+    try {
+        const b = localStorage.getItem('me_token').split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+        const p = JSON.parse(atob(b));
+        return p.sub === 0 && p.pos === 'admin';
+    } catch (e) { return false; }
+}
+async function resetDevice(id) {
+    if (!confirm('Reset peranti staf ini dan hantar TAC ke emelnya?')) return;
+    try {
+        const res = await fetch(`${API_URL}/mfa/reset`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ staff_id: Number(id) })
+        });
+        const data = await res.json();
+        alert(res.ok ? `TAC dihantar ke ${data.email} (sah 10 minit)` : data.error);
+    } catch (e) { alert('Tidak berjaya. Cuba lagi.'); }
+}
+</script>
 </body>
 </html>
