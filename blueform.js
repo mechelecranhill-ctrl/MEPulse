@@ -48,6 +48,15 @@ async function fetchGroupMembers(contractId, district, sequenceNo) {
     });
 }
 
+// lempar ralat jika Worker tolak, supaya page tak tunjuk berjaya
+async function patchWorkOrder(url, options) {
+    const res = await fetch(url, options);
+    if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || `HTTP ${res.status}`);
+    }
+}
+
 async function stageGroupDecision(workId, contractId, district, sequenceNo, nextStatus, reason, stampStage, approvalDate = null) {
 
     if (!sequenceNo) {
@@ -61,7 +70,7 @@ async function stageGroupDecision(workId, contractId, district, sequenceNo, next
             if (stamps) payload.approval_stamps = stamps;
         }
 
-        await fetch(
+        await patchWorkOrder(
             `${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(workId)}`,
             {
                 method: 'PATCH',
@@ -76,7 +85,7 @@ async function stageGroupDecision(workId, contractId, district, sequenceNo, next
         };
     }
 
-    await fetch(
+    await patchWorkOrder(
         `${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(workId)}`,
         {
             method: 'PATCH',
@@ -115,7 +124,7 @@ async function stageGroupDecision(workId, contractId, district, sequenceNo, next
                 payload.approval_stamps = stamps;
         }
 
-        await fetch(
+        await patchWorkOrder(
             `${API_URL}/rest/v1/work_orders?work_id=eq.${encodeURIComponent(workId)}`,
             {
                 method: 'PATCH',
@@ -183,7 +192,7 @@ async function stageGroupDecision(workId, contractId, district, sequenceNo, next
                 payload.approval_stamps = stamps;
         }
 
-        await fetch(
+        await patchWorkOrder(
             `${API_URL}/rest/v1/work_orders?id=eq.${m.id}`,
             {
                 method: 'PATCH',
