@@ -13,64 +13,60 @@
     const post = async (api, path, body) => (await fetch(api + "/mfa/" + path, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
 
-    async function register(api, d, pin, tac) {
+    async function register(api, user, pin, tac) {
         const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-        const out = await post(api, "register", { mfaToken: d.mfaToken, pin, tac, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
-        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user: d.userName }, d.userName));
+        const out = await post(api, "register", { pin, tac, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
+        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user }, user));
         return out;
     }
 
-    window.meDevice = { load, sign, post, all: async () => wait((await store("readonly")).getAll()) };
+    window.meDevice = { load, sign, post, register, all: async () => wait((await store("readonly")).getAll()) };
 
-    window.meMfa = (api, d) => new Promise(resolve => {
-        const box = document.createElement("div");
-        box.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.75);display:grid;place-items:center;padding:16px";
-        const btn = "width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;font-weight:700";
-        box.innerHTML = `<div style="background:#fff;color:#111;border-radius:20px;padding:24px;width:100%;max-width:340px;box-sizing:border-box;text-align:center">
-            <h3 style="margin:0 0 12px">Secure Login</h3>
-            <input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="PIN 6 digit" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
-            <input data-tac inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="TAC dari emel" hidden style="width:100%;box-sizing:border-box;padding:12px;margin-top:8px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
-            <p data-msg style="font-size:14px;margin:12px 0 0"></p>
-            <button type="button" data-pinbtn style="${btn};background:#1E1B4B;color:#fff">Sahkan dengan PIN</button>
-            <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Luluskan di telefon</button>
-            <button type="button" data-reg style="${btn};background:none;color:#1E1B4B">Daftar peranti ini</button>
-            <button type="button" data-no style="${btn};background:none;color:#666">Batal</button></div>`;
-        document.body.appendChild(box);
-        const q = k => box.querySelector(`[data-${k}]`);
-        const say = m => { q("msg").textContent = m; };
-        let closed = false;
-        const done = v => { closed = true; box.remove(); resolve(v); };
-        const guard = fn => async () => { try { await fn(); } catch (e) { say("Tidak berjaya. Cuba lagi."); } };
-        q("no").onclick = () => done({ error: "Pengesahan dibatalkan" });
-        q("pinbtn").onclick = guard(async () => {
-            const dev = await load(d.userName);
-            if (!dev) return say("Peranti ini belum berdaftar.");
-            const out = await post(api, "verify", { mfaToken: d.mfaToken, deviceId: dev.id, pin: q("pin").value, signature: await sign(dev, d.challenge) });
-            out.success ? done(out) : say(out.error);
-        });
-        q("reg").onclick = guard(async () => {
-            if (!/^\d{6}$/.test(q("pin").value)) return say("Tetapkan PIN 6 digit dahulu.");
-            // tekan pertama: hantar TAC (admin tak perlu)
-            if (d.userId !== 0 && q("tac").hidden) {
-                const sent = await post(api, "tac", { mfaToken: d.mfaToken });
-                if (!sent.sent) return say(sent.error);
-                q("tac").hidden = false;
-                q("reg").textContent = "Sahkan TAC";
-                return say("TAC dihantar ke emel anda. Masukkan TAC, kemudian tekan Sahkan TAC.");
-            }
-            const out = await register(api, d, q("pin").value, q("tac").value.trim());
-            say(out.id ? `Menunggu admin. Beritahu kod ${out.code}. Selepas diluluskan, login semula.` : out.error);
-        });
-        q("phone").onclick = guard(async () => {
-            const req = await post(api, "request", { mfaToken: d.mfaToken });
-            if (!req.id) return say(req.error);
-            say(`Buka approve.html di telefon dan masukkan nombor ${req.number}`);
-            for (let i = 0; i < 40 && !closed; i++) {
-                await new Promise(r => setTimeout(r, 3000));
-                const out = await post(api, "status", { mfaToken: d.mfaToken, id: req.id });
-                if (!out.waiting) return out.success ? done(out) : say(out.error);
-            }
-            say("Tamat masa. Cuba lagi.");
-        });
-    });
+    // popup sahkan transaksi; pulangkan token 5 minit, atau null jika batal
+    let cached, pending;
+    window.meTxn = api => {
+        if (cached && cached.until > Date.now()) return Promise.resolve(cached.txn);
+        return pending || (pending = new Promise(resolve => {
+            const box = document.createElement("div");
+            box.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.75);display:grid;place-items:center;padding:16px";
+            const btn = "width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;font-weight:700";
+            box.innerHTML = `<div style="background:#fff;color:#111;border-radius:20px;padding:24px;width:100%;max-width:340px;box-sizing:border-box;text-align:center">
+                <h3 style="margin:0 0 12px">TrustME</h3>
+                <input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="PIN 6 digit" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
+                <p data-msg style="font-size:14px"></p>
+                <button type="button" data-ok style="${btn};background:#1E1B4B;color:#fff">Sahkan</button>
+                <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Luluskan di telefon</button>
+                <a href="trustme.html" style="display:block;margin-top:12px;font-size:13px">Aktifkan TrustME</a>
+                <button type="button" data-no style="${btn};background:none;color:#666">Batal</button></div>`;
+            document.body.appendChild(box);
+            const q = k => box.querySelector(`[data-${k}]`);
+            const say = t => { q("msg").textContent = t; };
+            let closed = false;
+            const done = txn => {
+                closed = true; pending = null; box.remove();
+                if (txn) cached = { txn, until: Date.now() + 280000 };
+                resolve(txn);
+            };
+            const guard = fn => async () => { try { await fn(); } catch (e) { say("Tidak berjaya. Cuba lagi."); } };
+            q("no").onclick = () => done(null);
+            q("ok").onclick = guard(async () => {
+                const dev = await load(localStorage.getItem("me_user"));
+                if (!dev) return say("Peranti ini belum aktif TrustME.");
+                const ts = Math.floor(Date.now() / 1000);
+                const out = await post(api, "authorize", { deviceId: dev.id, ts, pin: q("pin").value, signature: await sign(dev, `${ts}`) });
+                out.txn ? done(out.txn) : say(out.error);
+            });
+            q("phone").onclick = guard(async () => {
+                const req = await post(api, "request", {});
+                if (!req.id) return say(req.error);
+                say(`Buka approve.html di telefon dan masukkan nombor ${req.number}`);
+                for (let i = 0; i < 40 && !closed; i++) {
+                    await new Promise(r => setTimeout(r, 3000));
+                    const out = await post(api, "status", { id: req.id });
+                    if (!out.waiting) return out.txn ? done(out.txn) : say(out.error);
+                }
+                say("Tamat masa. Cuba lagi.");
+            });
+        }));
+    };
 })();

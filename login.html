@@ -449,6 +449,25 @@ function getActiveInputs() {
     };
 }
 
+function saveSession(result){
+        const staffData = result.staff;
+
+        localStorage.setItem("loggedIn","true");
+        localStorage.setItem("staff_id",staffData.id);
+        localStorage.setItem("userId",staffData.employee_id);
+        localStorage.setItem("employee_id",staffData.employee_id);
+        localStorage.setItem("staff_name",staffData.name);
+        localStorage.setItem("role",staffData.position || "");
+        localStorage.setItem("avatar_url",staffData.avatar_url || "");
+        localStorage.setItem("phone_no",staffData.phone_no || "");
+        localStorage.setItem("initial",staffData.initial || "");
+        localStorage.setItem("signature",staffData.signature || "");
+        localStorage.setItem("me_user",staffData.employee_id);
+        localStorage.setItem("lastActivity",Date.now());
+        localStorage.setItem("me_token", result.token || "");
+
+}
+
 async function login(){
     const { username: employeeId, password: pass } = getActiveInputs();
 
@@ -468,29 +487,13 @@ async function login(){
         });
 
         let result = await res.json();
-        if (result.mfa) result = await meMfa(API_URL, result);
 
         if(!res.ok || !result.success || !result.staff){
             await showCustomPopup(result.error || "Employee ID atau Password tidak sah.");
             return;
         }
 
-        const staffData = result.staff;
-
-        localStorage.setItem("loggedIn","true");
-        localStorage.setItem("staff_id",staffData.id);
-        localStorage.setItem("userId",staffData.employee_id);
-        localStorage.setItem("employee_id",staffData.employee_id);
-        localStorage.setItem("staff_name",staffData.name);
-        localStorage.setItem("role",staffData.position || "");
-        localStorage.setItem("avatar_url",staffData.avatar_url || "");
-        localStorage.setItem("phone_no",staffData.phone_no || "");
-        localStorage.setItem("initial",staffData.initial || "");
-        localStorage.setItem("signature",staffData.signature || "");
-        localStorage.setItem("me_user",staffData.employee_id);
-        localStorage.setItem("lastActivity",Date.now());
-        localStorage.setItem("me_token", result.token || "");
-
+        saveSession(result);
         window.location.href = getRedirectTarget();
 
     }catch(err){
@@ -615,6 +618,27 @@ function goBack(){
 /* Halaman login: buang data cache pengguna sebelumnya */
 ['me-connect-cache', 'me-connect-cache-usage', 'me-connect-forms-cache', 'me-connect-summary-cache', 'me-connect-etag']
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
+</script>
+<script>
+// peranti berdaftar: masuk dengan PIN
+meDevice.all().then(list => {
+    if (!list.length) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "Masuk dengan PIN";
+    b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
+    b.onclick = async () => {
+        const dev = list[0];
+        const pin = prompt(`PIN untuk ${dev.user}:`);
+        if (!pin) return;
+        const ts = Math.floor(Date.now() / 1000);
+        const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin, signature: await meDevice.sign(dev, `${ts}`) });
+        if (!out.success) return showCustomPopup(out.error);
+        saveSession(out);
+        window.location.href = getRedirectTarget();
+    };
+    document.body.appendChild(b);
+});
 </script>
 </body>
 </html>

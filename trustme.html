@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aktifkan TrustME</title>
+<style>
+body{font-family:system-ui;max-width:360px;margin:0 auto;padding:24px;text-align:center}
+input,button{width:100%;box-sizing:border-box;padding:14px;margin-top:12px;border-radius:12px;border:1px solid #ccc;font-size:16px;text-align:center}
+button{border:0;background:#1E1B4B;color:#fff;font-weight:700}
+</style>
+<script src="api-auth.js"></script>
+</head>
+<body>
+<h2>TrustME</h2>
+<p id="msg">Daftar telefon ini untuk sahkan transaksi.</p>
+<input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="Tetapkan PIN 6 digit">
+<input id="tac" inputmode="numeric" maxlength="6" placeholder="TAC dari emel" hidden>
+<button id="go">Daftar peranti</button>
+<p><a href="approve.html">Luluskan permintaan</a></p>
+<script src="mfa.js"></script>
+<script>
+const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
+const $ = id => document.getElementById(id);
+const say = t => { $('msg').textContent = t; };
+const user = localStorage.getItem('me_user');
+if (!localStorage.getItem('me_token')) location.href = 'login.html';
+
+$('go').onclick = async () => {
+    if (!/^\d{6}$/.test($('pin').value)) return say('PIN mesti 6 digit.');
+    try {
+        if (localStorage.getItem('staff_id') !== '0' && $('tac').hidden) {
+            const sent = await meDevice.post(API, 'tac', {});
+            if (!sent.sent) return say(sent.error);
+            $('tac').hidden = false;
+            $('go').textContent = 'Sahkan TAC';
+            return say('TAC dihantar ke emel anda.');
+        }
+        const out = await meDevice.register(API, user, $('pin').value, $('tac').value.trim());
+        say(out.id ? `Menunggu admin. Beritahu kod ${out.code}.` : out.error);
+    } catch (e) { say('Tidak berjaya. Cuba lagi.'); }
+};
+</script>
+</body>
+</html>

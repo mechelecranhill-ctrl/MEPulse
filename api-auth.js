@@ -27,7 +27,27 @@
             }
         } catch (_) {}
 
-        const response = await originalFetch(input, init);
+        let response = await originalFetch(input, init);
+
+        // Worker minta pengesahan TrustME: sahkan, kemudian ulang permintaan
+        if (isApi && response.status === 403) {
+            const body = await response.clone().json().catch(() => ({}));
+            if (body.need === "trustme") {
+                if (!window.meTxn) {
+                    await new Promise((ok, no) => {
+                        const sc = document.createElement("script");
+                        sc.src = "mfa.js"; sc.onload = ok; sc.onerror = no;
+                        document.head.appendChild(sc);
+                    });
+                }
+                const txn = await window.meTxn("https://" + API_HOST);
+                if (txn) {
+                    init.headers = new Headers(init.headers);
+                    init.headers.set("X-TrustME", txn);
+                    response = await originalFetch(input, init);
+                }
+            }
+        }
 
         if (isApi && response.status === 401 && path !== "/login") {
             localStorage.clear();
