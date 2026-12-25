@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M&E Secure Approve</title>
+<style>
+body{font-family:system-ui;margin:0;padding:24px;background:#1E1B4B;color:#fff;text-align:center}
+button{width:100%;padding:16px;margin-top:12px;border:0;border-radius:12px;font-weight:700;font-size:16px}
+</style>
+</head>
+<body>
+<h2>Secure Approve</h2>
+<p id="msg">Memuatkan…</p>
+<div id="list"></div>
+<script src="mfa.js"></script>
+<script>
+const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
+const msg = document.getElementById('msg'), list = document.getElementById('list');
+let busy = false;
+
+async function approve(dev, r) {
+    busy = true;
+    const number = prompt('Nombor pada skrin komputer:');
+    const pin = number && prompt('PIN 6 digit:');
+    if (pin) {
+        const ts = Math.floor(Date.now() / 1000);
+        const out = await meDevice.post(API, 'approve', { deviceId: dev.id, ts, id: r.id, number, pin, signature: await meDevice.sign(dev, `${ts}:${r.id}:${number}`) });
+        alert(out.success ? 'Diluluskan' : out.error);
+    }
+    busy = false;
+}
+
+async function check() {
+    if (busy || document.hidden) return;
+    const found = [];
+    for (const dev of await meDevice.all()) {
+        const ts = Math.floor(Date.now() / 1000);
+        const out = await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) });
+        if (Array.isArray(out)) out.forEach(r => found.push({ dev, r }));
+    }
+    msg.textContent = found.length ? 'Ada permintaan login. Jika bukan anda, jangan lulus.' : 'Tiada permintaan.';
+    list.replaceChildren(...found.map(({ dev, r }) => {
+        const b = document.createElement('button');
+        b.textContent = `Luluskan ${dev.user}: ${r.agent.slice(0, 60)}`;
+        b.onclick = () => approve(dev, r);
+        return b;
+    }));
+}
+check();
+setInterval(check, 4000);
+</script>
+</body>
+</html>
