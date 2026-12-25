@@ -67,8 +67,18 @@ class AppSidebar extends HTMLElement {
 
                 <a href="userdirectory.html" class="menu-link">User Directory</a>
 
-                <a href="trustme.html" class="menu-link trustme-link">TrustME</a>
-                <a href="trustme.html#biometric" class="menu-link trustme-link">Biometric Activation</a>
+                <style>
+                    .trustme-box{margin:12px;padding:6px;border-radius:16px;background:rgba(245,179,1,.12);border:1px solid rgba(245,179,1,.45)}
+                    .trustme-box .menu-link.trustme-link{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:11px;text-align:left}
+                    .trustme-box .menu-link.trustme-link:hover{background:rgba(245,179,1,.22)}
+                    .trustme-box svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:#F5B301;fill:none;stroke:#1E1B4B;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+                    .trustme-box b{display:block;font-size:14px}
+                    .trustme-box small{display:block;font-size:11px;opacity:.75;font-weight:400}
+                </style>
+                <div class="trustme-box">
+                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Sahkan kelulusan</small></span></a>
+                    <a href="trustme.html#biometric" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0M8 20c1-2 1-4 1-9a3 3 0 0 1 6 0c0 3 0 6-1 9M12 11c0 4 0 7-1.500 10M18 15v2M5 15v1"/></svg><span><b>Biometrik</b><small>Login dengan cap jari atau muka</small></span></a>
+                </div>
 
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>
             </div>
@@ -163,7 +173,7 @@ class AppSidebar extends HTMLElement {
         if (localStorage.getItem("role") === "guest") {
             this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
             this.closingBtn.closest(".menu-group").style.display = "none";
-            this.querySelectorAll(".trustme-link").forEach(a => a.style.display = "none");
+            this.querySelector(".trustme-box").style.display = "none";
             this.profileBtn.style.pointerEvents = "none";
         }
     }
