@@ -625,10 +625,19 @@ meDevice.all().then(list => {
     if (!list.length) return;
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = "Masuk dengan PIN";
+    b.textContent = list[0].bio ? "Masuk dengan biometrik" : "Masuk dengan PIN";
     b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
     b.onclick = async () => {
         const dev = list[0];
+        // cuba biometrik dahulu; batal atau gagal, terus ke PIN
+        if (dev.bio) {
+            const bio = await meDevice.bioLogin(API_URL, dev).catch(() => null);
+            if (bio?.success) {
+                saveSession(bio);
+                window.location.href = getRedirectTarget();
+                return;
+            }
+        }
         const pin = prompt(`PIN untuk ${dev.user}:`);
         if (!pin) return;
         const ts = Math.floor(Date.now() / 1000);

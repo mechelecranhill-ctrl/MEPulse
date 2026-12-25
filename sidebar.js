@@ -67,6 +67,9 @@ class AppSidebar extends HTMLElement {
 
                 <a href="userdirectory.html" class="menu-link">User Directory</a>
 
+                <a href="trustme.html" class="menu-link trustme-link">TrustME</a>
+                <a href="trustme.html#biometric" class="menu-link trustme-link">Biometric Activation</a>
+
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>
             </div>
 
@@ -160,6 +163,7 @@ class AppSidebar extends HTMLElement {
         if (localStorage.getItem("role") === "guest") {
             this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
             this.closingBtn.closest(".menu-group").style.display = "none";
+            this.querySelectorAll(".trustme-link").forEach(a => a.style.display = "none");
             this.profileBtn.style.pointerEvents = "none";
         }
     }

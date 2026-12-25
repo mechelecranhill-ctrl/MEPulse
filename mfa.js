@@ -20,7 +20,36 @@
         return out;
     }
 
-    window.meDevice = { load, sign, post, register, all: async () => wait((await store("readonly")).getAll()) };
+    const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+
+    async function bioRegister(api, user, pin) {
+        const dev = await load(user);
+        if (!dev) return { error: "Aktifkan TrustME dahulu pada peranti ini" };
+        const cred = await navigator.credentials.create({ publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "M&E Connect" },
+            user: { id: new TextEncoder().encode(user), name: user, displayName: user },
+            pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" }
+        } });
+        const ts = Math.floor(Date.now() / 1000);
+        const out = await post(api, "bio-register", { deviceId: dev.id, ts, pin, signature: await sign(dev, `${ts}`),
+            bioId: enc(cred.rawId), publicKey: enc(cred.response.getPublicKey()), alg: cred.response.getPublicKeyAlgorithm() });
+        if (out.success) await wait((await store("readwrite")).put({ ...dev, bio: enc(cred.rawId) }, user));
+        return out;
+    }
+
+    async function bioLogin(api, dev) {
+        const ts = Math.floor(Date.now() / 1000);
+        const cred = await navigator.credentials.get({ publicKey: {
+            challenge: new TextEncoder().encode(`${ts}`), userVerification: "required",
+            allowCredentials: [{ type: "public-key", id: dec(dev.bio), transports: ["internal"] }]
+        } });
+        const r = cred.response;
+        return post(api, "bio-login", { deviceId: dev.id, ts, signature: await sign(dev, `${ts}`),
+            clientDataJSON: enc(r.clientDataJSON), authenticatorData: enc(r.authenticatorData), bioSignature: enc(r.signature) });
+    }
+
+    window.meDevice = { load, sign, post, register, bioRegister, bioLogin, all: async () => wait((await store("readonly")).getAll()) };
 
     // popup sahkan transaksi; pulangkan token 5 minit, atau null jika batal
     let cached, pending;
