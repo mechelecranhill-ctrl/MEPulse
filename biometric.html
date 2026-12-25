@@ -19,10 +19,9 @@
 <h2>Login biometrik</h2>
 <p class="hint" id="bioMsg" role="status">Menyemak peranti…</p>
 <div id="bioForm" hidden>
-<input id="bioPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN TrustME" aria-label="PIN TrustME">
+<input id="bioPw" type="password" placeholder="Password akaun" aria-label="Password akaun" autocomplete="current-password">
 <button id="bioGo">Aktifkan biometrik</button>
 </div>
-<a class="link" id="needTrust" href="trustme.html" hidden>Aktifkan TrustME dahulu</a>
 </section>
 </main>
 <script src="mfa.js"></script>
@@ -34,24 +33,17 @@ const user = localStorage.getItem('me_user');
 if (!localStorage.getItem('me_token')) location.href = 'login.html';
 
 async function refresh() {
-    const dev = await meDevice.load(user);
-    let active = false;
-    if (dev) {
-        const ts = Math.floor(Date.now() / 1000);
-        active = Array.isArray(await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) }));
-    }
-    $('bioForm').hidden = !active;
-    $('needTrust').hidden = active;
-    if (!active) return say('TrustME belum aktif pada peranti ini.');
-    say(dev.bio ? 'Biometrik sudah aktif. Masukkan PIN jika mahu daftar semula.' : 'Masukkan PIN, kemudian imbas cap jari atau muka.');
+    const active = await meDevice.findBio(user);
+    $('bioForm').hidden = false;
+    say(active ? 'Biometrik sudah aktif. Masukkan password jika mahu daftar semula.' : 'Masukkan password sekali, kemudian imbas cap jari atau muka.');
 }
 
 $('bioGo').onclick = async () => {
     $('bioGo').disabled = true;
     try {
-        const out = await meDevice.bioRegister(API, user, $('bioPin').value);
+        const out = await meDevice.bioRegister(API, user, $('bioPw').value);
         say(out.success ? 'Biometrik diaktifkan.' : out.error);
-        $('bioPin').value = '';
+        $('bioPw').value = '';
     } catch (e) { say('Tidak berjaya. Cuba lagi.'); }
     finally { $('bioGo').disabled = false; }
 };

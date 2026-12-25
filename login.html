@@ -620,29 +620,17 @@ function goBack(){
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
 </script>
 <script>
-// peranti berdaftar: masuk dengan PIN
+// biometrik didaftar pada peranti ini: masuk tanpa password
 meDevice.all().then(list => {
-    if (!list.length) return;
+    const rec = list.find(x => x.bio);
+    if (!rec) return;
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = list[0].bio ? "Masuk dengan biometrik" : "Masuk dengan PIN";
+    b.textContent = "Masuk dengan biometrik";
     b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
     b.onclick = async () => {
-        const dev = list[0];
-        // cuba biometrik dahulu; batal atau gagal, terus ke PIN
-        if (dev.bio) {
-            const bio = await meDevice.bioLogin(API_URL, dev).catch(() => null);
-            if (bio?.success) {
-                saveSession(bio);
-                window.location.href = getRedirectTarget();
-                return;
-            }
-        }
-        const pin = prompt(`PIN untuk ${dev.user}:`);
-        if (!pin) return;
-        const ts = Math.floor(Date.now() / 1000);
-        const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin, signature: await meDevice.sign(dev, `${ts}`) });
-        if (!out.success) return showCustomPopup(out.error);
+        const out = await meDevice.bioLogin(API_URL, rec).catch(() => null);
+        if (!out?.success) return showCustomPopup(out?.error || "Biometrik dibatalkan. Guna password.");
         saveSession(out);
         window.location.href = getRedirectTarget();
     };

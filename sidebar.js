@@ -114,16 +114,6 @@ class AppSidebar extends HTMLElement {
                     <input id="pePhone" class="pe-input" placeholder="Phone number">
                     <input id="peEmail" class="pe-input" placeholder="Email">
 
-                    <label class="pe-label">Signature (JPG/PNG)</label>
-                    <div class="pe-drop" id="peSigDrop">
-                        <input type="file" id="peSigFile" accept="image/jpeg,image/png" style="display:none;">
-                        <div id="peSigEmpty"><i class="fa-solid fa-signature"></i>Select signature file</div>
-                        <div class="pe-wrap" id="peSigWrap">
-                            <img id="peSigImg" src="" alt="Signature">
-                            <button type="button" class="pe-remove" id="peSigClear">Remove signature</button>
-                        </div>
-                    </div>
-
                     <label class="pe-label">Initial (JPG/PNG)</label>
                     <div class="pe-drop" id="peInitDrop">
                         <input type="file" id="peInitFile" accept="image/jpeg,image/png" style="display:none;">
@@ -260,7 +250,8 @@ class AppSidebar extends HTMLElement {
         this.querySelector("#sigWarnNo").onclick = () => this.sigWarnModal.classList.remove("active");
         this.querySelector("#sigWarnYes").onclick = () => {
             this.sigWarnModal.classList.remove("active");
-            this.openProfile();
+            if (this.missingType === "signature") window.location.href = "trustme.html";
+            else this.openProfile();
         };
 
         this.querySelector("#noticeOk").onclick = () => this.noticeModal.classList.remove("active");
@@ -268,7 +259,7 @@ class AppSidebar extends HTMLElement {
             if (e.target === this.noticeModal) this.noticeModal.classList.remove("active");
         });
 
-        ["peSig", "peInit"].forEach(p => {
+        ["peInit"].forEach(p => {
             const drop = this.querySelector(`#${p}Drop`);
             const file = this.querySelector(`#${p}File`);
             drop.addEventListener("click", () => file.click());
@@ -417,7 +408,6 @@ class AppSidebar extends HTMLElement {
             this.querySelector("#peEmployee").value = row.employee_id || "";
             this.querySelector("#pePhone").value = row.phone_no || "";
             this.querySelector("#peEmail").value = row.email || "";
-            this.setImage("peSig", row.signature || null);
             this.setImage("peInit", row.initial || null);
         } catch (e) {
             console.error(e);
@@ -436,6 +426,7 @@ class AppSidebar extends HTMLElement {
 
     promptMissing(type) {
         const isInitial = type === "initial";
+        this.missingType = type;
         this.querySelector("#sigWarnTitle").textContent = isInitial ? "Initial Not Found" : "Signature Not Found";
         this.querySelector("#sigWarnMsg").textContent = isInitial
             ? "You need an initial before you can submit. Upload your initial now?"
@@ -483,7 +474,6 @@ class AppSidebar extends HTMLElement {
             employee_id: val("#peEmployee"),
             phone_no: val("#pePhone"),
             email: val("#peEmail"),
-            signature: this.images.peSig || null,
             initial: this.images.peInit || null
         };
 

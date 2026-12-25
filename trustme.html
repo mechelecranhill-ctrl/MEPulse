@@ -16,6 +16,12 @@
 </div></header>
 <main>
 <section>
+<h2>Signature</h2>
+<p class="hint" id="sigMsg" role="status">Wajib sebelum TrustME diaktifkan. JPG atau PNG.</p>
+<img id="sigImg" alt="Signature anda" hidden style="display:block;max-width:100%;max-height:90px;margin:0 auto 10px;background:#fff;border-radius:8px">
+<input id="sigFile" type="file" accept="image/jpeg,image/png" aria-label="Pilih fail signature">
+</section>
+<section>
 <h2>Aktifkan peranti</h2>
 <p class="hint" id="msg" role="status">Tetapkan PIN untuk telefon ini.</p>
 <ol>
@@ -30,7 +36,7 @@
 <button id="go">Hantar TAC</button>
 </div>
 </section>
-<a class="link" href="approve.html">Luluskan permintaan login</a>
+<a class="link" href="approve.html">Luluskan permintaan kelulusan</a>
 </main>
 <script src="mfa.js"></script>
 <script>
@@ -40,6 +46,27 @@ const say = t => { $('msg').textContent = t; };
 const user = localStorage.getItem('me_user');
 const isAdmin = localStorage.getItem('staff_id') === '0';
 if (!localStorage.getItem('me_token')) location.href = 'login.html';
+const staffId = localStorage.getItem('staff_id');
+let hasSig = isAdmin;
+function showSig(src) {
+    if (!src) return;
+    hasSig = true; $('sigImg').src = src; $('sigImg').hidden = false;
+}
+if (isAdmin) $('sigFile').closest('section').hidden = true;
+else fetch(`${API}/rest/v1/staff?id=eq.${encodeURIComponent(staffId)}&select=signature`)
+    .then(r => r.json()).then(rows => showSig(rows[0]?.signature)).catch(() => {});
+$('sigFile').onchange = () => {
+    const file = $('sigFile').files[0];
+    if (!file || !['image/jpeg', 'image/png'].includes(file.type)) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+        const res = await fetch(`${API}/staff/${encodeURIComponent(staffId)}`, { method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature: reader.result }) }).catch(() => null);
+        $('sigMsg').textContent = res?.ok ? 'Signature disimpan.' : 'Signature gagal disimpan. Cuba lagi.';
+        if (res?.ok) showSig(reader.result);
+    };
+    reader.readAsDataURL(file);
+};
 if (isAdmin) { $('go').textContent = 'Daftar peranti'; $('s2').hidden = true; }
 
 // lampu langkah: semua sebelum n siap, n sedang dibuat
@@ -60,6 +87,7 @@ async function refresh() {
 
 $('go').onclick = async () => {
     if (!/^\d{6}$/.test($('pin').value)) return say('PIN mesti 6 digit.');
+    if (!hasSig) return say('Upload signature dahulu.');
     $('go').disabled = true;
     try {
         if (!isAdmin && $('tac').hidden) {
