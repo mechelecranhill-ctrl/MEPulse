@@ -77,7 +77,7 @@ class AppSidebar extends HTMLElement {
                 </style>
                 <div class="trustme-box">
                     <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Sahkan kelulusan</small></span></a>
-                    <a href="trustme.html#biometric" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0M8 20c1-2 1-4 1-9a3 3 0 0 1 6 0c0 3 0 6-1 9M12 11c0 4 0 7-1.500 10M18 15v2M5 15v1"/></svg><span><b>Biometrik</b><small>Login dengan cap jari atau muka</small></span></a>
+                    <a href="biometric.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 7 0 0 1 14 0M8 20c1-2 1-4 1-9a3 3 0 0 1 6 0c0 3 0 6-1 9M12 11c0 4 0 7-1.500 10M18 15v2M5 15v1"/></svg><span><b>Biometrik</b><small>Login dengan cap jari atau muka</small></span></a>
                 </div>
 
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>

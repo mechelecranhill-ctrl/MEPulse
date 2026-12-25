@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biometrik | M&E Connect</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="trustme.css">
+<script src="api-auth.js"></script>
+</head>
+<body>
+<header><div>
+<a href="sections.html">Kembali</a>
+<h1>Biometrik</h1>
+<p>Login dengan cap jari atau muka.</p>
+</div></header>
+<main>
+<section>
+<h2>Login biometrik</h2>
+<p class="hint" id="bioMsg" role="status">Menyemak peranti…</p>
+<div id="bioForm" hidden>
+<input id="bioPin" type="password" inputmode="numeric" maxlength="6" placeholder="PIN TrustME" aria-label="PIN TrustME">
+<button id="bioGo">Aktifkan biometrik</button>
+</div>
+<a class="link" id="needTrust" href="trustme.html" hidden>Aktifkan TrustME dahulu</a>
+</section>
+</main>
+<script src="mfa.js"></script>
+<script>
+const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
+const $ = id => document.getElementById(id);
+const say = t => { $('bioMsg').textContent = t; };
+const user = localStorage.getItem('me_user');
+if (!localStorage.getItem('me_token')) location.href = 'login.html';
+
+async function refresh() {
+    const dev = await meDevice.load(user);
+    let active = false;
+    if (dev) {
+        const ts = Math.floor(Date.now() / 1000);
+        active = Array.isArray(await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) }));
+    }
+    $('bioForm').hidden = !active;
+    $('needTrust').hidden = active;
+    if (!active) return say('TrustME belum aktif pada peranti ini.');
+    say(dev.bio ? 'Biometrik sudah aktif. Masukkan PIN jika mahu daftar semula.' : 'Masukkan PIN, kemudian imbas cap jari atau muka.');
+}
+
+$('bioGo').onclick = async () => {
+    $('bioGo').disabled = true;
+    try {
+        const out = await meDevice.bioRegister(API, user, $('bioPin').value);
+        say(out.success ? 'Biometrik diaktifkan.' : out.error);
+        $('bioPin').value = '';
+    } catch (e) { say('Tidak berjaya. Cuba lagi.'); }
+    finally { $('bioGo').disabled = false; }
+};
+refresh().catch(() => say('Tidak dapat menyemak. Refresh page.'));
+</script>
+</body>
+</html>
