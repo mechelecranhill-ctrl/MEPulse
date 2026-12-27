@@ -41,6 +41,7 @@
         const q = s => root.querySelector(s);
         const view = { root, q, badge: q(".step"), x: q(".x"),
             show(body, buttons = [], progress) {
+                q(".mid").style.cssText = "";
                 q(".mid").innerHTML = body;
                 q(".bar").hidden = !progress;
                 if (progress) q(".bar i").style.width = progress * 25 + "%";
@@ -180,7 +181,9 @@
                     go(4);
                     const now = new Date();
                     q("#registeredTime").textContent = now.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-                    q("#activeAfterTime").textContent = new Date(now.getTime() + 432e5).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+                    hide(q("#activeAfterTime").parentElement);
+                    const cool = all("#step4 p").find(p => p.textContent.includes("Cooling-Off"));
+                    if (cool) hide(cool.parentElement.parentElement); // tiada tempoh menunggu
                     hide(q("#btnRestart"));
                     q("#btnFinish").onclick = fn;
                 } };
@@ -216,8 +219,13 @@
             Object.assign(view, shell(), { done: null });
         }
         const look = { ok: ["✓", "Success", ""], bad: ["✕", "Cancelled", "bad"] }[kind] || ["⏱", /expired/i.test(title) ? "Timed out" : "Pending", "wait"];
-        view.show(`<div class="ico ${kind || "wait"}" style="margin-top:36px">${look[0]}</div><span class="pill ${look[2]}">${look[1]}</span><h2 style="font-size:24px">${title}</h2><p>${safe(text)}</p>${rows.length ? `<div class="card">${rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>` : ""}`,
+        view.show(`<div class="ico ${kind || "wait"}" >${look[0]}</div><span class="pill ${look[2]}">${look[1]}</span><h2 style="font-size:24px">${title}</h2><p>${safe(text)}</p>${rows.length ? `<div class="card">${rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>` : ""}`,
             [[button, fn, /expired/i.test(title) ? "amber" : ""]]);
+        const mid = view.q(".mid"), wrap = document.createElement("div");
+        wrap.style.margin = "auto 0";
+        wrap.append(...mid.childNodes);
+        mid.style.cssText = "display:flex;flex-direction:column";
+        mid.append(wrap);
         view.x.onclick = fn;
     }
     // approval popup: details, 60 s timer, approve or reject

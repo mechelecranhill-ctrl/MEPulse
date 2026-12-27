@@ -132,7 +132,7 @@ function openSessionDialog(id, html) {
     box.innerHTML = html;
     box.style.cssText = "position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);height:fit-content;margin:auto;max-width:400px;z-index:2147483645;background:#1E1B4B;color:#fff;border-radius:18px;padding:20px;text-align:center;box-shadow:0 0 0 100vmax rgba(0,0,0,.55)";
     // sesi tamat: tutup seluruh page supaya tak boleh terus guna
-    if (id === "sessionExpiredModal") box.style.cssText += ";top:16px;box-shadow:0 0 0 100vmax #0f0e2b;height:max-content";
+    if (id === "sessionExpiredModal") box.style.cssText += ";box-shadow:0 0 0 100vmax #0f0e2b;height:max-content";
     document.body.appendChild(box);
     return box;
 }

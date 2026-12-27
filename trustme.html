@@ -38,11 +38,29 @@ function active() {
     const view = TrustMEUI.screen();
     view.x.onclick = home;
     const change = async () => { sessionStorage.removeItem('tm_later'); view.close(); await TrustMEUI.onboard(API, true); active(); };
-    view.show('<div class="ico ok">✓</div><h2>TrustME is active</h2><p>This device is ready to confirm transactions.</p>', [
+    view.show('<div class="ico ok">✓</div><h2>TrustME is active</h2><p>This device is ready to confirm transactions.</p>' +
+        '<div class="card" style="text-align:center"><div class="label">Trust TAC</div><div class="big" id="tac" style="letter-spacing:.3em;font-size:32px">------</div><p id="tacLeft">Preview only, not used for verification yet.</p><button type="button" id="tacNew">Generate TAC</button></div>', [
         ['Approve requests', () => location.href = 'approve.html'],
         ...(isAdmin ? [] : [['Change signature / initial', change, 'ghost']]),
         ['Back', home, 'ghost']
     ]);
+    let timer;
+    view.q('#tacNew').onclick = () => {
+        const code = view.q('#tac'), note = view.q('#tacLeft');
+        let left = 60;
+        code.textContent = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(6, '0');
+        clearInterval(timer);
+        const tick = () => {
+            note.textContent = `Expires in ${left}s. Preview only, not used for verification yet.`;
+            if (left-- <= 0) { clearInterval(timer); code.textContent = '------'; note.textContent = 'Expired. Generate a new one.'; }
+        };
+        tick();
+        timer = setInterval(tick, 1000);
+    };
+    const about = document.createElement('details');
+    about.className = 'card';
+    about.innerHTML = '<summary><b>What is TrustME?</b></summary><p style="margin:8px 0 0;max-width:none">TrustME confirms your M&amp;E Connect transactions, such as Blue Form submissions and approvals, on your own registered device using your 6-digit PIN. You can register up to 3 devices. Never share your PIN.</p>';
+    view.q('.foot').append(about);
 }
 start().catch(() => { TrustMEUI.screen().show('<h2>Unable to load</h2><p>Check your connection and try again.</p>', [['Retry', () => location.reload()], ['Back', home, 'ghost']]); });
 </script>
