@@ -363,6 +363,7 @@ form {
 </style>
 <link rel="stylesheet" href="brand.css">
 <script src="mfa.js"></script>
+<script src="toast.js"></script>
 </head>
 
 <body>
@@ -619,20 +620,44 @@ function goBack(){
 ['me-connect-cache', 'me-connect-cache-usage', 'me-connect-forms-cache', 'me-connect-summary-cache', 'me-connect-etag']
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
 </script>
+<div id="pinBox" hidden style="position:fixed;left:16px;right:16px;bottom:16px;margin:auto;z-index:1000;box-shadow:0 12px 32px rgba(0,0,0,.35);width:calc(100% - 32px);max-width:320px;box-sizing:border-box;border:0;border-radius:20px;padding:24px;text-align:center;background:#fff;color:#17163a">
+    <h3 id="pinUser" style="margin:0 0 12px"></h3>
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN 6 digit" aria-label="PIN 6 digit" style="width:100%;box-sizing:border-box;padding:12px;font-size:20px;text-align:center;border:1px solid #ccc;border-radius:10px">
+    <p id="pinMsg" role="status" style="color:#b91c1c;font-size:13px"></p>
+    <button type="button" id="pinOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Masuk</button>
+    <button type="button" id="pinNo" style="width:100%;padding:10px;border:0;background:none;color:#555">Guna password</button>
+</div>
 <script>
-// biometrik didaftar pada peranti ini: masuk tanpa password
-meDevice.all().then(list => {
-    const rec = list.find(x => x.bio);
-    if (!rec) return;
+// peranti dikenali: biometrik dahulu (jika aktif), PIN sebagai sandaran
+Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
+    const dev = list[0];
+    if (!dev && !bio) return;
+    const el = id => document.getElementById(id);
+    const enter = out => { saveSession(out); window.location.href = getRedirectTarget(); };
+    const askPin = () => {
+        el("pinUser").textContent = dev.user;
+        el("pinInput").value = el("pinMsg").textContent = "";
+        el("pinBox").hidden = false;
+        el("pinInput").focus();
+    };
+    el("pinNo").onclick = () => el("pinBox").hidden = true;
+    el("pinOk").onclick = async () => {
+        try {
+            const ts = Math.floor(Date.now() / 1000);
+            const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin: el("pinInput").value, signature: await meDevice.sign(dev, `${ts}`) });
+            out.success ? enter(out) : el("pinMsg").textContent = out.error;
+        } catch (e) { el("pinMsg").textContent = "Tidak berjaya. Cuba lagi."; }
+    };
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = "Masuk dengan biometrik";
+    b.textContent = bio ? "Masuk dengan biometrik" : "Masuk dengan PIN";
     b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
     b.onclick = async () => {
-        const out = await meDevice.bioLogin(API_URL, rec).catch(() => null);
-        if (!out?.success) return showCustomPopup(out?.error || "Biometrik dibatalkan. Guna password.");
-        saveSession(out);
-        window.location.href = getRedirectTarget();
+        if (!bio) return askPin();
+        const out = await meDevice.bioLogin(API_URL).catch(() => null);
+        if (out?.success) return enter(out);
+        if (dev) return askPin();
+        showCustomPopup(out?.error || "Biometrik tidak berjaya.");
     };
     document.body.appendChild(b);
 });
