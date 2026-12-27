@@ -34,7 +34,7 @@
     const device = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android phone" : /Mac/.test(navigator.userAgent) ? "Mac" : "Computer";
     function shell() {
         document.getElementById("tm")?.remove();
-        const root = el(`<style>${css}</style><div class="in"><header><div class="logo"><i>🛡</i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
+        const root = el(`<style>${css}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
         root.id = "tm";
         root.setAttribute("role", "dialog");
         document.body.appendChild(root);
@@ -72,47 +72,149 @@
             }
         });
     }
-    function otp(view, sendTac, error) {
-        return new Promise(done => {
-            let left = 60;
-            view.show(`<div class="ico">✉️</div><h2>Verify TAC</h2><p>We sent a 6-digit code to your company email.</p><div class="otp">${'<input inputmode="numeric" maxlength="1">'.repeat(6)}</div><div class="err">${safe(error)}</div><p class="re"></p>`,
-                [["Resend code", async () => { if (left > 0) return; const s = await sendTac(); view.q(".err").textContent = s.sent ? "A new code was sent." : s.error; left = 60; }, "ghost"]], 2);
-            const boxes = [...view.root.querySelectorAll(".otp input")];
-            const timer = setInterval(() => { if (!boxes[0].isConnected) return clearInterval(timer); left--; view.q(".re").textContent = left > 0 ? `Resend available in ${left}s` : ""; }, 1000);
-            boxes.forEach((box, i) => {
-                box.oninput = () => {
-                    box.value = box.value.replace(/\D/g, "").slice(-1);
-                    if (box.value) boxes[i + 1]?.focus();
-                    const code = boxes.map(b => b.value).join("");
-                    if (code.length === 6) done(code);
-                };
-                box.onkeydown = e => { if (e.key === "Backspace" && !box.value) boxes[i - 1]?.focus(); };
-            });
-            boxes[0].focus();
+    // papar halaman rujukan (tm-*.html) dalam iframe penuh, supaya CSS app tak ganggu
+    function frame(src) {
+        return new Promise(ok => {
+            const f = document.createElement("iframe");
+            f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000";
+            f.allow = "publickey-credentials-create *; publickey-credentials-get *";
+            f.onload = () => {
+                const d = f.contentDocument, q = s => d.querySelector(s);
+                d.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme:dark)").matches);
+                ok({ f, d, q });
+            };
+            f.src = src;
+            document.body.appendChild(f);
         });
     }
+    const hide = e => e.style.display = "none";
+    const shake = e => { e.classList.remove("animate-shake"); void e.offsetWidth; e.classList.add("animate-shake"); };
+    const say = (e, text) => { e.textContent = text; e.classList.toggle("opacity-0", !text); e.classList.toggle("opacity-100", !!text); };
     // steps: intro, TAC (if needed), create + confirm PIN, result
     async function activate({ needTac, canLose, sendTac, submit, onClose = () => location.reload() }) {
-        const view = shell();
-        view.x.onclick = onClose;
-        const lost = await new Promise(done => view.show(`<div class="ico">🛡️</div><h2>Activate TrustME</h2><p>Protect every transaction with faster, safer digital approval.</p><div class="card"><div class="row"><span class="label">Device detected</span><span class="pill">● Secure connection</span></div><div class="row" style="justify-content:flex-start"><span class="av" style="background:var(--soft)">📱</span><div><b style="font-size:14px">${device()}</b><br><span style="color:var(--mut)">${/Edg/.test(navigator.userAgent) ? "Edge" : /Chrome|CriOS/.test(navigator.userAgent) ? "Chrome" : "Safari / browser"}</span></div></div></div><div class="card feat"><i>📱</i><div><b>One account, up to 3 devices</b><p>Only your registered devices can approve your transactions.</p></div></div><div class="card feat"><i>⚡</i><div><b>Instant approval</b><p>Approve with your PIN, without waiting for SMS.</p></div></div>`,
-            [["Activate now →", () => done(false)], ...(canLose ? [["My old device is lost", () => done(true), "ghost"]] : [])], 1));
+        const { f, d, q } = await frame("tm-activate.html");
+        const all = s => [...d.querySelectorAll(s)];
+        const go = n => {
+            for (let i = 1; i <= 4; i++) q("#step" + i).classList.toggle("hidden", i !== n);
+            q("#stepBadge").textContent = `${n}/4`;
+            q("#progressBar").style.width = n * 25 + "%";
+            q("#backBtn").classList.remove("opacity-0", "pointer-events-none");
+            if (n === 4) q("#backBtn").classList.add("opacity-0", "pointer-events-none");
+        };
+        q("#backBtn").onclick = () => { f.remove(); onClose(); };
+        go(1);
+        const ua = navigator.userAgent, info = all("#step1 .min-w-0 p");
+        info[0].textContent = device();
+        info[1].textContent = /Edg/.test(ua) ? "Edge" : /Chrome|CriOS/.test(ua) ? "Chrome" : "Safari / browser";
+        q("#step4 strong").textContent = device();
+        const lost = await new Promise(done => {
+            const start = q("#btnStartActivation");
+            start.onclick = () => done(false);
+            if (canLose) {
+                const b = d.createElement("button");
+                b.type = "button"; b.textContent = "My old device is lost";
+                b.className = "w-full mt-2 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400";
+                b.onclick = () => done(true);
+                start.after(b);
+            }
+        });
+        const boxes = all("#otpContainer input"), resend = q("#resendOtpBtn"), otpError = q("#otpError");
+        hide([...all("#step2 strong")].pop().parentElement); // kod demo
+        const phone = all("#step2 p").find(p => p.textContent.includes("+60"));
+        if (phone) hide(phone);
+        let timer;
+        const countdown = () => {
+            let left = 60;
+            clearInterval(timer);
+            resend.disabled = true;
+            const draw = () => { resend.disabled = left > 0; resend.textContent = left > 0 ? `Resend (${left}s)` : "Resend Code"; if (left <= 0) clearInterval(timer); };
+            draw();
+            timer = setInterval(() => { left--; draw(); }, 1000);
+        };
+        resend.onclick = async () => { const s = await sendTac(); say(otpError, s.sent ? "A new code was sent." : s.error); countdown(); };
+        const askTac = error => new Promise(done => {
+            go(2); countdown(); say(otpError, error || "");
+            if (error) shake(q("#otpContainer"));
+            boxes.forEach(b => b.value = "");
+            const code = () => boxes.map(b => b.value).join("");
+            const send = () => { if (code().length === 6) { clearInterval(timer); done(code()); } };
+            boxes.forEach((box, i) => {
+                box.oninput = () => { box.value = box.value.replace(/\D/g, "").slice(-1); if (box.value) boxes[i + 1]?.focus(); send(); };
+                box.onkeydown = e => { if (e.key === "Backspace" && !box.value) boxes[i - 1]?.focus(); };
+            });
+            q("#btnVerifyOtp").onclick = send;
+            boxes[0].focus();
+        });
+        q("#pinBiometricBtn").onclick = () => say(q("#pinMessage"), "Biometrics can be enabled after activation.");
+        const askPin = (title, sub, error) => new Promise(done => {
+            go(3);
+            q("#pinTitle").textContent = title;
+            q("#pinSubtitle").textContent = sub;
+            say(q("#pinMessage"), error);
+            if (error) shake(q("#pinDotsContainer"));
+            let value = "", sent = false;
+            const draw = () => all(".pin-dot").forEach((dot, i) => ["bg-indigo-600", "border-indigo-600", "dark:bg-indigo-400", "dark:border-indigo-400", "scale-110"].forEach(c => dot.classList.toggle(c, i < value.length)));
+            const press = k => {
+                if (sent) return;
+                value = k === "Backspace" ? value.slice(0, -1) : (value + k).slice(0, 6);
+                draw();
+                if (value.length === 6) { sent = true; setTimeout(() => done(value), 180); }
+            };
+            all("[data-pin]").forEach(b => b.onclick = () => press(b.dataset.pin));
+            q("#pinBackspaceBtn").onclick = () => press("Backspace");
+            d.onkeydown = e => { if (/^(\d|Backspace)$/.test(e.key) && !q("#step3").classList.contains("hidden")) press(e.key); };
+            draw();
+        });
         const tacOn = needTac || lost;
         let tac = "", error = "";
         for (;;) {
             if (tacOn && !tac) {
                 const sent = await sendTac();
-                tac = await otp(view, sendTac, sent.sent ? error : sent.error);
+                tac = await askTac(sent.sent ? error : sent.error);
             }
-            const pin = await digits(view, "Create your PIN", "Set a new 6-digit PIN to approve TrustME transactions.", 6, 3, error);
-            if (await digits(view, "Confirm your PIN", "Enter the 6-digit PIN again.", 6, 3) !== pin) { error = "PINs do not match. Try again."; continue; }
+            const pin = await askPin("Create Security PIN", "Set a new 6-digit PIN to approve your TrustME transactions.", error);
+            if (await askPin("Confirm Security PIN", "Enter your 6-digit PIN again.", "") !== pin) { error = "PINs do not match. Try again."; continue; }
             const out = await submit(pin, tac, lost);
-            if (!out.error) return { view, out };
+            if (!out.error) {
+                const view = { root: f, done(fn) {
+                    go(4);
+                    const now = new Date();
+                    q("#registeredTime").textContent = now.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+                    q("#activeAfterTime").textContent = new Date(now.getTime() + 432e5).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+                    hide(q("#btnRestart"));
+                    q("#btnFinish").onclick = fn;
+                } };
+                return { view, out };
+            }
             error = out.error;
             if (/TAC/.test(error)) tac = "";
         }
     }
+    // halaman biometrik; register() mesti pulangkan { success } atau { error }
+    async function biometric(register, onClose = () => { }) {
+        const { f, d, q } = await frame("tm-bio.html");
+        const show = name => ["Intro", "Scanning", "Success", "Error"].forEach(v => q("#view" + v).classList.toggle("hidden", v !== name));
+        const close = () => { f.remove(); onClose(); };
+        hide(q("#btnSimSuccess").parentElement);
+        hide(q("#toast"));
+        const run = async () => {
+            show("Scanning");
+            let out;
+            try { out = await register(); } catch (e) { out = { error: "" }; }
+            if (out.success) return show("Success");
+            if (out.error) q("#viewError h2 + p").textContent = out.error;
+            show("Error"); shake(q("#errorIconBox"));
+        };
+        q("#btnActivate").onclick = q("#btnRetry").onclick = run;
+        for (const id of ["#btnSkip", "#headerBackBtn", "#btnUsePin", "#btnDone"]) q(id).onclick = close;
+        show("Intro");
+    }
     function result(view, kind, title, text, button = "Done", fn = () => view.close(), rows = []) {
+        if (view.done) {
+            if (kind === "ok") return view.done(fn);
+            view.root.remove();
+            Object.assign(view, shell(), { done: null });
+        }
         const look = { ok: ["✓", "Success", ""], bad: ["✕", "Cancelled", "bad"] }[kind] || ["⏱", /expired/i.test(title) ? "Timed out" : "Pending", "wait"];
         view.show(`<div class="ico ${kind || "wait"}" style="margin-top:36px">${look[0]}</div><span class="pill ${look[2]}">${look[1]}</span><h2 style="font-size:24px">${title}</h2><p>${safe(text)}</p>${rows.length ? `<div class="card">${rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>` : ""}`,
             [[button, fn, /expired/i.test(title) ? "amber" : ""]]);
@@ -211,5 +313,5 @@
         })();
         return skipped;
     }
-    window.TrustMEUI = { screen: shell, activate, approve, result, onboard };
+    window.TrustMEUI = { screen: shell, activate, biometric, approve, result, onboard };
 })();

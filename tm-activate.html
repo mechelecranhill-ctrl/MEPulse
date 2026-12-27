@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TrustME</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    animation: {
+                        'shake': 'shake 0.45s cubic-bezier(.36,.07,.19,.97) both',
+                        'pop-in': 'popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards',
+                        'slide-in': 'slideIn 0.3s ease-out forwards',
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        shake: {
+                            '10%, 90%': { transform: 'translate3d(-2px, 0, 0)' },
+                            '20%, 80%': { transform: 'translate3d(4px, 0, 0)' },
+                            '30%, 50%, 70%': { transform: 'translate3d(-7px, 0, 0)' },
+                            '40%, 60%': { transform: 'translate3d(7px, 0, 0)' }
+                        },
+                        popIn: {
+                            '0%': { opacity: '0', transform: 'scale(0.85) translateY(8px)' },
+                            '100%': { opacity: '1', transform: 'scale(1) translateY(0)' }
+                        },
+                        slideIn: {
+                            '0%': { opacity: '0', transform: 'translateX(14px)' },
+                            '100%': { opacity: '1', transform: 'translateX(0)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .bg-grid-fintech {
+            background-image: radial-gradient(rgba(79, 70, 229, 0.14) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Animasi garisan tanda semak SVG */
+        .svg-circle {
+            stroke-dasharray: 166;
+            stroke-dashoffset: 166;
+            stroke-width: 3.5;
+            stroke-miterlimit: 10;
+            fill: none;
+            animation: strokeAnim 0.55s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+        }
+        .svg-check {
+            transform-origin: 50% 50%;
+            stroke-dasharray: 48;
+            stroke-dashoffset: 48;
+            animation: strokeAnim 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.45s forwards;
+        }
+        @keyframes strokeAnim {
+            100% { stroke-dashoffset: 0; }
+        }
+        .keypad-btn {
+            transition: transform 0.1s ease, background-color 0.15s ease;
+        }
+        .keypad-btn:active {
+            transform: scale(0.92);
+        }
+        /* Buang anak panah input nombor */
+        input[type="text"].otp-box:focus {
+            outline: none;
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="w-full bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100" style="margin:0;height:100dvh;overflow:hidden">
+<div class="relative w-full max-w-[420px] mx-auto h-full flex flex-col" style="padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)">
+<header class="px-5 pt-2 pb-3 border-b border-slate-200/70 dark:border-slate-800/80 shrink-0">
+                <div class="flex items-center justify-between mb-3">
+                    <button id="backBtn" type="button" aria-label="Back" class="w-8 h-8 rounded-full bg-slate-200/70 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 opacity-0 pointer-events-none transition-all cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                        </svg>
+                    </button>
+
+                    <div class="flex items-center gap-1.5">
+                        <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 flex items-center justify-center text-white shadow-sm">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/>
+                            </svg>
+                        </div>
+                        <span class="font-extrabold text-sm tracking-tight text-slate-900 dark:text-white">Trust<span class="text-indigo-600 dark:text-indigo-400">ME</span></span>
+                    </div>
+
+                    <span id="stepBadge" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-500/10 px-2.5 py-0.5 rounded-full">1/4</span>
+                </div>
+
+                <!-- Bar Kemajuan (Progress Bar) -->
+                <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div id="progressBar" class="h-full bg-gradient-to-r from-indigo-600 to-emerald-500 rounded-full transition-all duration-500" style="width: 25%;"></div>
+                </div>
+            </header>
+
+            <!-- KANDUNGAN UTAMA (4 LANGKAH) -->
+            <main class="flex-1 relative overflow-y-auto no-scrollbar">
+
+                <!-- LANGKAH 1: PENGENALAN & PENGESAHAN PERANTI -->
+                <section id="step1" class="step-panel h-full flex flex-col justify-between p-5 animate-slide-in">
+                    <div class="space-y-4">
+                        <!-- Ilustrasi Perisai -->
+                        <div class="flex flex-col items-center text-center pt-2">
+                            <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-indigo-600/15 to-emerald-500/15 border border-indigo-200/70 dark:border-indigo-500/30 flex items-center justify-center mb-4 shadow-inner">
+                                <svg class="w-10 h-10 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                                    <path d="m9 12 2 2 4-4"/>
+                                </svg>
+                            </div>
+                            <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">Activate TrustME</h2>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed max-w-[260px]">
+                                Protect every transaction with faster, safer digital approval.
+                            </p>
+                        </div>
+
+                        <!-- Kad Pengesahan Peranti -->
+                        <div class="bg-white dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-2xl p-4 shadow-sm">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Device Detected</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    Secure &amp; Verified
+                                </span>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <div class="w-11 h-11 rounded-2xl bg-slate-100 dark:bg-slate-700/70 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0">
+                                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                        <rect x="5" y="2" width="14" height="20" rx="2" ry="2"/>
+                                        <line x1="12" y1="18" x2="12.01" y2="18"/>
+                                    </svg>
+                                </div>
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-slate-900 dark:text-white truncate">iPhone 16 Pro</p>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Browser</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Kelebihan TrustME -->
+                        <div class="space-y-2.5 pt-1">
+                            <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/70 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800">
+                                <div class="w-7 h-7 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-100">One Account, Up to 3 Devices</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Only your registered devices can approve your transactions.</p>
+                                </div>
+                            </div>
+
+                            <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/70 dark:bg-slate-800/50 border border-slate-200/60 dark:border-slate-800">
+                                <div class="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <p class="text-xs font-bold text-slate-800 dark:text-slate-100">Instant Approval</p>
+                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Approve with one tap without waiting for SMS.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4">
+                        <button id="btnStartActivation" type="button" class="w-full py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition-all cursor-pointer flex items-center justify-center gap-2">
+                            Activate Now
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                            </svg>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- LANGKAH 2: PENGESAHAN KOD OTP / SMS -->
+                <section id="step2" class="hidden step-panel h-full flex flex-col justify-between p-5 animate-slide-in">
+                    <div class="flex flex-col items-center text-center pt-4">
+                        <div class="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/70 dark:border-indigo-500/30 flex items-center justify-center mb-4">
+                            <svg class="w-8 h-8 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
+                            </svg>
+                        </div>
+
+                        <h2 class="text-xl font-extrabold text-slate-900 dark:text-white">OTP Verification</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed max-w-[260px]">
+                            We sent a 6-digit verification code to your company email:
+                        </p>
+                        <p class="text-sm font-bold text-slate-800 dark:text-slate-100 mt-2 font-mono tracking-wide">+60 12-*** 8910</p>
+
+                        <!-- 6 Kotak Input OTP -->
+                        <div id="otpContainer" class="flex items-center justify-center gap-2 mt-7 mb-2 w-full">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="0">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="1">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="2">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="3">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="4">
+                            <input type="text" inputmode="numeric" maxlength="1" class="otp-box w-11 h-13 py-3 text-center text-xl font-bold rounded-xl bg-white dark:bg-slate-800 border-2 border-slate-200 dark:border-slate-700 focus:border-indigo-600 dark:focus:border-indigo-400 text-slate-900 dark:text-white transition-all shadow-sm" data-otp="5">
+                        </div>
+
+                        <!-- Mesej Ralat OTP -->
+                        <div class="h-5 flex items-center justify-center">
+                            <p id="otpError" class="text-xs font-medium text-rose-500 opacity-0 transition-opacity">Wrong OTP. Please try again.</p>
+                        </div>
+
+                        <!-- Pemasa Hantar Semula -->
+                        <div class="mt-4 text-xs text-slate-500 dark:text-slate-400">
+                            Didn't get the code?
+                            <button id="resendOtpBtn" type="button" disabled class="font-bold text-indigo-600 dark:text-indigo-400 disabled:text-slate-400 dark:disabled:text-slate-500 ml-1 cursor-pointer disabled:cursor-not-allowed">
+                                Resend (<span id="resendTimer">30</span>s)
+                            </button>
+                        </div>
+
+                        <!-- Petunjuk Kod Demo -->
+                        <div class="mt-6 px-3.5 py-2 rounded-full bg-amber-50 dark:bg-amber-500/10 border border-amber-200/70 dark:border-amber-500/30 text-[11px] text-amber-800 dark:text-amber-300">
+                            Demo OTP: <strong class="font-mono tracking-widest font-bold">123456</strong>
+                        </div>
+                    </div>
+
+                    <div class="pt-4">
+                        <button id="btnVerifyOtp" type="button" class="w-full py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                            Verify OTP
+                        </button>
+                    </div>
+                </section>
+
+                <!-- LANGKAH 3: CIPTA PIN KESELAMATAN 6-DIGIT / BIOMETRIK -->
+                <section id="step3" class="hidden step-panel h-full flex flex-col justify-between p-5 animate-slide-in">
+                    <div class="flex flex-col items-center text-center pt-1">
+                        <h2 id="pinTitle" class="text-lg font-extrabold text-slate-900 dark:text-white">Create Security PIN</h2>
+                        <p id="pinSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-[240px]">
+                            Set a new 6-digit PIN to approve your TrustME transactions.
+                        </p>
+
+                        <!-- 6 Titik PIN -->
+                        <div id="pinDotsContainer" class="flex items-center justify-center gap-4 mt-6 mb-2">
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                            <span class="pin-dot w-3.5 h-3.5 rounded-full border-2 border-slate-300 dark:border-slate-600 transition-all"></span>
+                        </div>
+
+                        <div class="h-5 flex items-center justify-center">
+                            <p id="pinMessage" class="text-xs font-medium text-rose-500 opacity-0 transition-opacity"></p>
+                        </div>
+                    </div>
+
+                    <!-- Papan Kekunci Nombor -->
+                    <div class="grid grid-cols-3 gap-x-4 gap-y-3.5 w-full max-w-[260px] mx-auto my-auto">
+                        <button type="button" data-pin="1" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">1</button>
+                        <button type="button" data-pin="2" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">2</button>
+                        <button type="button" data-pin="3" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">3</button>
+                        <button type="button" data-pin="4" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">4</button>
+                        <button type="button" data-pin="5" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">5</button>
+                        <button type="button" data-pin="6" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">6</button>
+                        <button type="button" data-pin="7" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">7</button>
+                        <button type="button" data-pin="8" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">8</button>
+                        <button type="button" data-pin="9" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">9</button>
+                        <!-- Biometrik / ID Wajah -->
+                        <button id="pinBiometricBtn" type="button" aria-label="Biometrics" class="keypad-btn h-14 w-14 mx-auto rounded-full hover:bg-indigo-50 dark:hover:bg-indigo-500/15 flex items-center justify-center text-indigo-600 dark:text-indigo-400 cursor-pointer" title="Biometrics">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"/>
+                            </svg>
+                        </button>
+                        <button type="button" data-pin="0" class="keypad-btn h-14 w-14 mx-auto rounded-full bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-xl font-semibold text-slate-800 dark:text-slate-100 shadow-sm cursor-pointer">0</button>
+                        <button id="pinBackspaceBtn" type="button" aria-label="Delete" class="keypad-btn h-14 w-14 mx-auto rounded-full hover:bg-slate-200/60 dark:hover:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 cursor-pointer">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 4H8l-7 8 7 8h13a2 2 0 002-2V6a2 2 0 00-2-2z"/>
+                                <line x1="18" y1="9" x2="12" y2="15"/>
+                                <line x1="12" y1="9" x2="18" y2="15"/>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <p class="text-center text-[11px] text-slate-400 dark:text-slate-500 pt-2">
+                        Biometrics can be enabled after activation
+                    </p>
+                </section>
+
+                <!-- LANGKAH 4: KEJAYAAN PENGAKTIFAN -->
+                <section id="step4" class="hidden step-panel h-full flex flex-col justify-between p-5 animate-pop-in">
+                    <div class="flex flex-col items-center text-center pt-4">
+                        <!-- Animasi Tanda Semak Hijau -->
+                        <div class="w-24 h-24 rounded-full bg-emerald-100 dark:bg-emerald-500/15 flex items-center justify-center mb-4">
+                            <svg id="successCheckSvg" class="w-16 h-16" viewBox="0 0 52 52">
+                                <circle class="svg-circle stroke-emerald-500" cx="26" cy="26" r="24"/>
+                                <path class="svg-check stroke-emerald-500" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+                            </svg>
+                        </div>
+
+                        <span class="px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider mb-2">Successfully Activated</span>
+                        <h2 class="text-2xl font-extrabold text-slate-900 dark:text-white">TrustME Is Now Active!</h2>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-[260px]">
+                            Your <strong>iPhone 16 Pro</strong> has been registered with TrustME.
+                        </p>
+
+                        <!-- Notis 12-Hour Cooling-Off Period (Cooling-off Period) -->
+                        <div class="w-full mt-5 p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 text-left flex items-start gap-2.5">
+                            <svg class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2"/>
+                            </svg>
+                            <div>
+                                <p class="text-xs font-bold text-amber-900 dark:text-amber-300">12-Hour Cooling-Off Period</p>
+                                <p class="text-[11px] text-amber-800/90 dark:text-amber-200/80 mt-0.5 leading-relaxed">
+                                    For security, you can only approve new transactions after the 12-hour period ends.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Butiran Masa Aktif -->
+                        <div class="w-full mt-4 bg-white dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 text-left space-y-2.5 text-xs shadow-sm">
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 dark:text-slate-400">Registered On</span>
+                                <span id="registeredTime" class="font-semibold text-slate-800 dark:text-slate-100">--</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-500 dark:text-slate-400">Fully Active</span>
+                                <span id="activeAfterTime" class="font-bold text-emerald-600 dark:text-emerald-400">--</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 space-y-2.5">
+                        <button id="btnFinish" type="button" class="w-full py-3.5 px-6 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition-all cursor-pointer">
+                            Done / Back to Home
+                        </button>
+                        <button id="btnRestart" type="button" class="w-full py-2.5 px-6 rounded-2xl bg-slate-200/80 dark:bg-slate-800 hover:opacity-90 text-slate-700 dark:text-slate-300 font-semibold text-xs transition-all cursor-pointer flex items-center justify-center gap-1.5">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                            </svg>
+                            Restart
+                        </button>
+                    </div>
+                </section>
+            </main>
+</div>
+</body>
+</html>
