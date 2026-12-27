@@ -677,54 +677,100 @@ function goBack(){
 ['me-connect-cache', 'me-connect-cache-usage', 'me-connect-forms-cache', 'me-connect-summary-cache', 'me-connect-etag']
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
 </script>
-<div id="pinBox" hidden style="position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);margin:auto;z-index:1000;box-shadow:0 0 0 100vmax rgba(0,0,0,.55);width:calc(100% - 32px);max-width:320px;box-sizing:border-box;border:0;border-radius:20px;padding:24px;text-align:center;background:#fff;color:#17163a">
-    <h3 id="pinUser" style="margin:0 0 12px"></h3>
-    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="6-digit PIN" style="width:100%;box-sizing:border-box;padding:12px;font-size:20px;text-align:center;border:1px solid #ccc;border-radius:10px">
-    <p id="pinMsg" role="status" style="color:#b91c1c;font-size:13px"></p>
-    <button type="button" id="pinOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Sign in</button>
-    <button type="button" id="pinNo" style="width:100%;padding:10px;border:0;background:none;color:#555">Use password</button>
-    <button type="button" id="pinForgot" style="width:100%;padding:10px;border:0;background:none;color:#555">Forgot PIN</button>
+<style>
+#pinScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;overflow:auto;box-sizing:border-box;padding:calc(32px + env(safe-area-inset-top,0px)) 24px calc(16px + env(safe-area-inset-bottom,0px));background:#1E1B4B;color:#fff;text-align:center;user-select:none;touch-action:manipulation}
+#pinScreen[hidden]{display:none}
+#pinScreen button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#pinScreen h1{font-size:18px;font-weight:600;margin:0 0 6px;max-width:280px}
+#pinDots{display:flex;gap:18px;justify-content:center;margin:24px 0 12px}
+#pinDots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}
+#pinDots i.on{background:#fff}
+#pinMsg{min-height:20px;margin:0;color:#fecaca;font-size:14px}
+#pinLinks{display:flex;gap:20px;align-items:center;justify-content:center;margin-top:8px}
+#pinPad{display:grid;grid-template-columns:repeat(3,72px);gap:12px 24px}
+#pinScreen #pinPad button{height:72px;border-radius:50%;background:rgba(255,255,255,.12);font-size:26px}
+#pinScreen #pinPad button:active{background:rgba(255,255,255,.35)}
+#pinScreen #pinPad .zero{grid-column:2}
+</style>
+<div id="pinScreen" hidden role="dialog" aria-modal="true" aria-labelledby="pinTitle">
+    <div>
+        <h1 id="pinTitle">Please enter your current ME Connect PIN</h1>
+        <small id="pinUser"></small>
+        <div id="pinDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p id="pinMsg" role="status"></p>
+        <div id="pinLinks">
+            <button type="button" id="pinForgot">Forgot PIN</button>
+            <button type="button" id="pinBio" aria-label="Sign in with biometrics">
+                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 6a9 9 0 0 1 14 0M3.500 11a8.500 8.500 0 0 1 17 0v2M7 20c-1-2-1.500-4-1.500-7a6.500 6.500 0 0 1 13 0c0 2 0 4-.500 5M10 21c-1-2-1.500-4.500-1.500-8a3.500 3.500 0 0 1 7 0c0 3-.200 5-1 7M12 12.500c0 3 .200 5.500-.500 8.500"/></svg>
+            </button>
+        </div>
+    </div>
+    <div id="pinPad"></div>
+    <button type="button" id="pinNo">Use password</button>
 </div>
 <script>
-// peranti dikenali: biometrik dahulu (jika aktif), PIN sebagai sandaran
+// known device: full-screen PIN with its own keypad (no system keyboard)
 Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
     const dev = list.find(x => x.user === localStorage.getItem("me_user")) || list[0];
     if (!dev && !bio) return;
     const el = id => document.getElementById(id);
     const enter = out => { saveSession(out); window.location.href = getRedirectTarget(); };
-    const askPin = () => {
-        el("pinUser").textContent = dev.user;
-        el("pinInput").value = el("pinMsg").textContent = "";
-        el("pinBox").hidden = false;
-        el("pinInput").focus();
+    let pin = "", busy = false;
+    const draw = () => [...el("pinDots").children].forEach((d, i) => d.className = i < pin.length ? "on" : "");
+    const open = () => {
+        pin = ""; draw();
+        el("pinMsg").textContent = "";
+        el("pinScreen").hidden = false;
+        document.activeElement?.blur();
     };
-    el("pinNo").onclick = () => el("pinBox").hidden = true;
+    const press = async k => {
+        if (busy) return;
+        pin = k === "Backspace" ? pin.slice(0, -1) : (pin + k).slice(0, 6);
+        el("pinMsg").textContent = "";
+        draw();
+        if (pin.length < 6) return;
+        busy = true;
+        try {
+            const ts = Math.floor(Date.now() / 1000);
+            const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin, signature: await meDevice.sign(dev, `${ts}`) });
+            if (out.success) return enter(out);
+            el("pinMsg").textContent = out.error;
+        } catch (e) { el("pinMsg").textContent = "Something went wrong. Try again."; }
+        pin = ""; draw(); busy = false;
+    };
+    const biometric = async () => {
+        if (!bio) return el("pinMsg").textContent = "Enable biometrics in Profile first.";
+        const out = await meDevice.bioLogin(API_URL).catch(() => null);
+        if (out?.success) return enter(out);
+        dev ? el("pinMsg").textContent = out?.error || "Biometric failed." : showCustomPopup(out?.error || "Biometric failed.");
+    };
+    for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Backspace"]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = k === "Backspace" ? "⌫" : k;
+        if (k === "0") b.className = "zero";
+        if (k === "Backspace") b.setAttribute("aria-label", "Delete");
+        b.onclick = () => press(k);
+        el("pinPad").appendChild(b);
+    }
+    addEventListener("keydown", e => {
+        if (!el("pinScreen").hidden && /^(\d|Backspace)$/.test(e.key)) { e.preventDefault(); press(e.key); }
+    });
+    el("pinBio").onclick = biometric;
+    el("pinNo").onclick = () => el("pinScreen").hidden = true;
     el("pinForgot").onclick = () => {
         forgot = true;
-        el("pinBox").hidden = true;
+        el("pinScreen").hidden = true;
         el("username").value = dev.user;
         showCustomPopup("Enter your password and log in to set a new PIN.");
     };
-    el("pinOk").onclick = async () => {
-        try {
-            const ts = Math.floor(Date.now() / 1000);
-            const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin: el("pinInput").value, signature: await meDevice.sign(dev, `${ts}`) });
-            out.success ? enter(out) : el("pinMsg").textContent = out.error;
-        } catch (e) { el("pinMsg").textContent = "Something went wrong. Try again."; }
-    };
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = bio ? "Sign in with biometrics" : "Sign in with PIN";
+    b.textContent = dev ? "Sign in with PIN" : "Sign in with biometrics";
     b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
-    b.onclick = async () => {
-        if (!bio) return askPin();
-        const out = await meDevice.bioLogin(API_URL).catch(() => null);
-        if (out?.success) return enter(out);
-        if (dev) return askPin();
-        showCustomPopup(out?.error || "Biometric failed.");
-    };
+    b.onclick = dev ? open : biometric;
     document.body.appendChild(b);
-    if (dev) askPin(); // known device: go straight to the passcode
+    if (dev) { el("pinUser").textContent = dev.user; open(); }
 });
 </script>
 </body>
