@@ -65,7 +65,15 @@
         return out;
     }
 
-    window.meDevice = { proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key) };
+    // slot penuh: tanya peranti mana nak diganti. null = batal
+    async function pickSlot(r) {
+        if (!r.slots) return undefined;
+        const list = r.slots.map((d, i) => `${i + 1}. ${d.created_at.slice(0, 10)} · ${d.label}`).join("\n");
+        const n = await UI.dialog({ title: "TrustME", message: `3 devices already. Which one should be replaced?\n${list}\nType the number:`, input: "text", cancelText: "Cancel", confirmText: "Replace" });
+        return r.slots[Number(n) - 1]?.id || null;
+    }
+
+    window.meDevice = { pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
@@ -82,9 +90,10 @@
                 if (r) {
                     const number = await UI.dialog({ title: "TrustME", message: `${JSON.parse(r.agent).summary}\n\nIf it was not you, press Cancel.\nNumber on the new device:`, input: "text", cancelText: "Batal", confirmText: "Seterusnya" });
                     const pin = number && await UI.dialog({ title: "TrustME", message: "This device's PIN:", input: "password", cancelText: "Batal", confirmText: "Lulus" });
-                    if (pin) {
+                    const replace = pin ? await pickSlot(r) : null;
+                    if (pin && replace !== null) {
                         const ts = Math.floor(Date.now() / 1000);
-                        const out = await post(API, "approve", { deviceId: dev.id, ts, id: r.id, number, pin, signature: await sign(dev, `${ts}:${r.id}:${number}`) });
+                        const out = await post(API, "approve", { deviceId: dev.id, ts, id: r.id, number, pin, replace, signature: await sign(dev, `${ts}:${r.id}:${number}`) });
                         await UI.alert(out.success ? "New device approved." : out.error, "TrustME");
                     } else await new Promise(ok => setTimeout(ok, 300000));
                 }

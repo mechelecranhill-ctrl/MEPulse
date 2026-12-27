@@ -45,9 +45,10 @@ async function approve(dev, r) {
     busy = true;
     const number = await UI.dialog({ message: `${JSON.parse(r.agent).summary}\n\nNumber on the computer screen:`, input: 'text', cancelText: 'Cancel', confirmText: 'Next' });
     const pin = number && await UI.dialog({ message: '6-digit PIN:', input: 'password', cancelText: 'Cancel', confirmText: 'Approve' });
-    if (pin) {
+    const replace = pin && JSON.parse(r.agent).enroll ? await meDevice.pickSlot(r) : undefined;
+    if (pin && replace !== null) {
         const ts = Math.floor(Date.now() / 1000);
-        const out = await meDevice.post(API, 'approve', { deviceId: dev.id, ts, id: r.id, number, pin, signature: await meDevice.sign(dev, `${ts}:${r.id}:${number}`) });
+        const out = await meDevice.post(API, 'approve', { deviceId: dev.id, ts, id: r.id, number, pin, replace, signature: await meDevice.sign(dev, `${ts}:${r.id}:${number}`) });
         alert(out.success ? 'Approved' : out.error);
     }
     busy = false;
