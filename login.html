@@ -678,35 +678,51 @@ function goBack(){
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
 </script>
 <style>
-#pinScreen{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;overflow:auto;box-sizing:border-box;padding:calc(32px + env(safe-area-inset-top,0px)) 24px calc(16px + env(safe-area-inset-bottom,0px));background:#1E1B4B;color:#fff;text-align:center;user-select:none;touch-action:manipulation}
-#pinScreen[hidden]{display:none}
+#pinScreen{--bg:#fff;--fg:#0f172a;--mut:#64748b;--key:#f8fafc;--line:#e2e8f0;--acc:#4f46e5;--soft:#eef2ff;position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;overflow:auto;box-sizing:border-box;padding:calc(32px + env(safe-area-inset-top,0px)) 24px calc(16px + env(safe-area-inset-bottom,0px));background:radial-gradient(rgba(99,102,241,.15) 1px,transparent 1px) 0 0/24px 24px,var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif;text-align:center;user-select:none;touch-action:manipulation}
+@media (prefers-color-scheme:dark){#pinScreen{--bg:#0f172a;--fg:#f1f5f9;--mut:#94a3b8;--key:#1e293b;--line:#334155;--acc:#818cf8;--soft:#1e1b4b}}
+#pinScreen[hidden],#pinDone[hidden]{display:none}
 #pinScreen button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#pinScreen h1{font-size:18px;font-weight:600;margin:0 0 6px;max-width:280px}
-#pinDots{display:flex;gap:18px;justify-content:center;margin:24px 0 12px}
-#pinDots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}
-#pinDots i.on{background:#fff}
-#pinMsg{min-height:20px;margin:0;color:#fecaca;font-size:14px}
-#pinLinks{display:flex;gap:20px;align-items:center;justify-content:center;margin-top:8px}
-#pinPad{display:grid;grid-template-columns:repeat(3,72px);gap:12px 24px}
-#pinScreen #pinPad button{height:72px;border-radius:50%;background:rgba(255,255,255,.12);font-size:26px}
-#pinScreen #pinPad button:active{background:rgba(255,255,255,.35)}
-#pinScreen #pinPad .zero{grid-column:2}
+#pinLock{width:64px;height:64px;margin:0 auto 20px;border-radius:16px;display:grid;place-items:center;background:var(--soft);color:var(--acc)}
+#pinScreen h1{font-size:20px;font-weight:700;margin:0;color:inherit}
+#pinScreen .sub{font-size:14px;line-height:1.6;color:var(--mut);max-width:240px;margin:6px auto 0}
+#pinDots{display:flex;gap:16px;justify-content:center;margin:28px 0 12px}
+#pinDots i{width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:2px solid var(--line);transition:.15s}
+#pinDots i.on{background:var(--acc);border-color:var(--acc);transform:scale(1.1)}
+#pinDots.bad{animation:pinShake .45s}
+#pinDots.bad i{background:#f43f5e;border-color:#f43f5e}
+@keyframes pinShake{20%,80%{transform:translateX(4px)}30%,50%,70%{transform:translateX(-7px)}40%,60%{transform:translateX(7px)}}
+#pinMsg{min-height:20px;margin:0;color:#f43f5e;font-size:13px;font-weight:500}
+#pinPad{display:grid;grid-template-columns:repeat(3,64px);gap:16px 28px;margin:auto 0}
+#pinScreen #pinPad button{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:600;background:var(--key);border:1px solid var(--line);transition:transform .1s}
+#pinScreen #pinPad button:active{transform:scale(.92)}
+#pinScreen #pinPad .icon{background:none;border:0;color:var(--mut)}
+#pinScreen #pinPad #pinBio{color:var(--acc)}
+#pinScreen #pinForgot{color:var(--acc);font-size:13px;font-weight:600;padding:8px 16px}
+#pinScreen #pinNo{color:var(--mut);font-size:12px;padding:4px 16px}
+#pinDone{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg)}
+#pinDone b{width:96px;height:96px;margin-bottom:24px;border-radius:50%;display:grid;place-items:center;background:rgba(16,185,129,.12);color:#10b981;font-size:48px;animation:pinPop .35s}
+@keyframes pinPop{from{opacity:0;transform:scale(.6)}}
 </style>
 <div id="pinScreen" hidden role="dialog" aria-modal="true" aria-labelledby="pinTitle">
     <div>
-        <h1 id="pinTitle">Please enter your current ME Connect PIN</h1>
-        <small id="pinUser"></small>
+        <div id="pinLock"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+        <h1 id="pinTitle">Enter PIN</h1>
+        <p class="sub">Please enter your current ME Connect PIN<br><b id="pinUser"></b></p>
         <div id="pinDots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <p id="pinMsg" role="status"></p>
-        <div id="pinLinks">
-            <button type="button" id="pinForgot">Forgot PIN</button>
-            <button type="button" id="pinBio" aria-label="Sign in with biometrics">
-                <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 6a9 9 0 0 1 14 0M3.500 11a8.500 8.500 0 0 1 17 0v2M7 20c-1-2-1.500-4-1.500-7a6.500 6.500 0 0 1 13 0c0 2 0 4-.500 5M10 21c-1-2-1.500-4.500-1.500-8a3.500 3.500 0 0 1 7 0c0 3-.200 5-1 7M12 12.500c0 3 .200 5.500-.500 8.500"/></svg>
-            </button>
-        </div>
     </div>
-    <div id="pinPad"></div>
-    <button type="button" id="pinNo">Use password</button>
+    <div id="pinPad">
+        <button type="button" id="pinBio" class="icon" aria-label="Sign in with biometrics"><svg width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24">
+                            <path d="M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 6.844A21.88 21.88 0 0015.171 17m3.839 1.132c.645-2.266.99-4.659.99-7.132A8 8 0 008 4.07M3 15.364c.64-1.319 1-2.8 1-4.364 0-1.457.39-2.823 1.07-4"></path>
+                        </svg></button>
+        <button type="button" id="pinZero">0</button>
+        <button type="button" id="pinDel" class="icon" aria-label="Delete"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM18 9l-6 6M12 9l6 6"/></svg></button>
+    </div>
+    <div>
+        <button type="button" id="pinForgot">Forgot PIN?</button><br>
+        <button type="button" id="pinNo">Use password</button>
+    </div>
+    <div id="pinDone" hidden><b>✓</b><h1>Unlocked</h1><p class="sub">Welcome back!</p></div>
 </div>
 <script>
 // known device: full-screen PIN with its own keypad (no system keyboard)
@@ -714,7 +730,7 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
     const dev = list.find(x => x.user === localStorage.getItem("me_user")) || list[0];
     if (!dev && !bio) return;
     const el = id => document.getElementById(id);
-    const enter = out => { saveSession(out); window.location.href = getRedirectTarget(); };
+    const enter = out => { saveSession(out); el("pinDone").hidden = false; el("pinScreen").hidden = false; setTimeout(() => window.location.href = getRedirectTarget(), 700); };
     let pin = "", busy = false;
     const draw = () => [...el("pinDots").children].forEach((d, i) => d.className = i < pin.length ? "on" : "");
     const open = () => {
@@ -735,6 +751,9 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
             const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin, signature: await meDevice.sign(dev, `${ts}`) });
             if (out.success) return enter(out);
             el("pinMsg").textContent = out.error;
+            el("pinDots").className = "bad";
+            await new Promise(ok => setTimeout(ok, 650));
+            el("pinDots").className = "";
         } catch (e) { el("pinMsg").textContent = "Something went wrong. Try again."; }
         pin = ""; draw(); busy = false;
     };
@@ -744,15 +763,15 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
         if (out?.success) return enter(out);
         dev ? el("pinMsg").textContent = out?.error || "Biometric failed." : showCustomPopup(out?.error || "Biometric failed.");
     };
-    for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Backspace"]) {
+    for (const k of "123456789") {
         const b = document.createElement("button");
         b.type = "button";
-        b.textContent = k === "Backspace" ? "⌫" : k;
-        if (k === "0") b.className = "zero";
-        if (k === "Backspace") b.setAttribute("aria-label", "Delete");
+        b.textContent = k;
         b.onclick = () => press(k);
-        el("pinPad").appendChild(b);
+        el("pinPad").insertBefore(b, el("pinBio"));
     }
+    el("pinZero").onclick = () => press("0");
+    el("pinDel").onclick = () => press("Backspace");
     addEventListener("keydown", e => {
         if (!el("pinScreen").hidden && /^(\d|Backspace)$/.test(e.key)) { e.preventDefault(); press(e.key); }
     });
