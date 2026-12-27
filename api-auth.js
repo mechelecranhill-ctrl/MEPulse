@@ -64,3 +64,11 @@ if (!window.toast) {
     t.src = "toast.js";
     document.head.appendChild(t);
 }
+
+// muatkan TrustME pada semua page supaya popup peranti baru boleh muncul
+addEventListener("load", () => ["ui.js", "mfa.js"].forEach(src => {
+    if (src === "ui.js" ? window.UI : window.meDevice) return;
+    const sc = document.createElement("script");
+    sc.src = src;
+    document.head.appendChild(sc);
+}));

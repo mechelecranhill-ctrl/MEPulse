@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profil | M&E Connect</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="trustme.css">
+<script src="api-auth.js"></script>
+<script src="toast.js"></script>
+</head>
+<body>
+<header><div>
+<a href="sections.html">Kembali</a>
+<h1>Profil</h1>
+<p id="who"></p>
+</div></header>
+<main>
+<section>
+<h2>Peranti saya (maksimum 3)</h2>
+<p class="hint" id="msg" role="status">Memuatkan…</p>
+<div id="list"></div>
+<a class="link" href="trustme.html">Daftar peranti ini</a>
+</section>
+<section>
+<h2>Login biometrik</h2>
+<p class="hint" id="bioMsg" role="status"></p>
+<input id="pass" type="password" placeholder="Password anda" aria-label="Password" autocomplete="current-password">
+<button id="bioGo">Aktifkan biometrik pada peranti ini</button>
+<p class="hint">Password ini juga diperlukan untuk buang peranti.</p>
+</section>
+</main>
+<script src="ui.js"></script>
+<script src="mfa.js"></script>
+<script>
+const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
+const $ = id => document.getElementById(id);
+const user = localStorage.getItem('me_user');
+if (!localStorage.getItem('me_token')) location.href = 'login.html';
+$('who').textContent = `${localStorage.getItem('staff_name') || ''} (${user || ''})`;
+
+async function load() {
+    const out = await meDevice.post(API, 'mine', {});
+    if (!out.devices) return $('msg').textContent = out.error;
+    const here = (await meDevice.load(user))?.id;
+    $('msg').textContent = out.devices.length ? '' : 'Belum ada peranti berdaftar.';
+    $('bioMsg').textContent = out.bio ? `${out.bio} biometrik aktif.` : 'Biometrik belum aktif.';
+    $('list').replaceChildren(...out.devices.map(d => {
+        const row = document.createElement('div'), text = document.createElement('p'), del = document.createElement('button');
+        text.className = 'hint';
+        text.textContent = `${d.id === here ? 'Peranti ini · ' : ''}${d.status === 'active' ? 'Aktif' : 'Menunggu admin, kod ' + d.code} · ${d.created_at} UTC · ${d.label}`;
+        del.textContent = 'Buang';
+        del.onclick = () => remove(d.id);
+        row.append(text, del);
+        return row;
+    }));
+}
+
+async function remove(id) {
+    if (!$('pass').value) { $('pass').focus(); return toast('Masukkan password dahulu.'); }
+    if (!await UI.dialog({ message: 'Buang peranti ini? Biometrik juga perlu diaktifkan semula.', cancelText: 'Batal', confirmText: 'Buang' })) return;
+    const out = await meDevice.post(API, 'remove-mine', { id, password: $('pass').value });
+    toast(out.success ? 'Peranti dibuang.' : out.error);
+    load();
+}
+
+$('bioGo').onclick = async () => {
+    $('bioGo').disabled = true;
+    try {
+        const out = await meDevice.bioRegister(API, user, $('pass').value);
+        toast(out.success ? 'Biometrik diaktifkan.' : out.error);
+        if (out.success) load();
+    } catch (e) { toast('Tidak berjaya. Cuba lagi.'); }
+    finally { $('bioGo').disabled = false; }
+};
+load().catch(() => $('msg').textContent = 'Tidak dapat dimuatkan.');
+</script>
+</body>
+</html>

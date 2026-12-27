@@ -469,6 +469,46 @@ function saveSession(result){
 
 }
 
+let forgot = false;
+
+const ask = (message, input) => UI.dialog({ title: "TrustME", message, input, cancelText: "Batal", confirmText: "Seterusnya" });
+
+async function enrollDevice(r, user, dev){
+    if (r.pending) return showCustomPopup(`Menunggu kelulusan admin. Kod: ${r.pending}`);
+    const reset = forgot && r.known;
+    const lost = !reset && r.devices > 0 && !await UI.dialog({ title: "Peranti baru", message: "Luluskan menggunakan peranti lama anda?", confirmText: "Ya", cancelText: "Peranti lama hilang" });
+    const pin = await ask("Cipta PIN 6 digit:", "password");
+    if (!pin) return;
+    if (!/^\d{6}$/.test(pin)) return showCustomPopup("PIN mesti 6 digit.");
+    if (await ask("Sahkan PIN:", "password") !== pin) return showCustomPopup("PIN tidak sama.");
+    const body = { ticket: r.ticket, step: "submit", pin, lost };
+    if (reset || !r.devices || lost) {
+        const sent = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "tac" });
+        if (!sent.sent) return showCustomPopup(sent.error);
+        body.tac = await ask("Masukkan TAC dari emel:", "text");
+        if (!body.tac) return;
+    }
+    const out = reset
+        ? await meDevice.post(API_URL, "enroll", { ...body, ...await meDevice.proof(dev) })
+        : await meDevice.enroll(API_URL, user, body);
+    if (out.success) return enter(out);
+    if (out.code) return showCustomPopup(`Beritahu admin kod ${out.code}. Login semula selepas diluluskan.`);
+    if (!out.number) return showCustomPopup(out.error);
+    showCustomPopup(`Buka M&E Connect pada peranti lama dan masukkan nombor ${out.number}. Jangan tutup page ini.`);
+    for (let i = 0; i < 100; i++) {
+        await new Promise(ok => setTimeout(ok, 3000));
+        const s = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "status", id: out.id });
+        if (s.success) return enter(s);
+    }
+    showCustomPopup("Tamat masa. Login semula.");
+}
+
+function enter(result){
+    localStorage.setItem("me_user", result.staff.employee_id);
+    saveSession(result);
+    window.location.href = getRedirectTarget();
+}
+
 async function login(){
     const { username: employeeId, password: pass } = getActiveInputs();
 
@@ -478,16 +518,24 @@ async function login(){
     }
 
     try{
+        const dev = await meDevice.load(employeeId);
         const res = await fetch(`${API_URL}/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 employee_id: employeeId,
-                password: pass
+                password: pass,
+                forgot,
+                ...await meDevice.proof(dev)
             })
         });
 
         let result = await res.json();
+
+        if(result.need === "device"){
+            await enrollDevice(result, employeeId, dev);
+            return;
+        }
 
         if(!res.ok || !result.success || !result.staff){
             await showCustomPopup(result.error || "Employee ID atau Password tidak sah.");
@@ -626,6 +674,7 @@ function goBack(){
     <p id="pinMsg" role="status" style="color:#b91c1c;font-size:13px"></p>
     <button type="button" id="pinOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Masuk</button>
     <button type="button" id="pinNo" style="width:100%;padding:10px;border:0;background:none;color:#555">Guna password</button>
+    <button type="button" id="pinForgot" style="width:100%;padding:10px;border:0;background:none;color:#555">Lupa PIN</button>
 </div>
 <script>
 // peranti dikenali: biometrik dahulu (jika aktif), PIN sebagai sandaran
@@ -641,6 +690,12 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
         el("pinInput").focus();
     };
     el("pinNo").onclick = () => el("pinBox").hidden = true;
+    el("pinForgot").onclick = () => {
+        forgot = true;
+        el("pinBox").hidden = true;
+        el("username").value = dev.user;
+        showCustomPopup("Masukkan password dan tekan login untuk tetapkan PIN baru.");
+    };
     el("pinOk").onclick = async () => {
         try {
             const ts = Math.floor(Date.now() / 1000);

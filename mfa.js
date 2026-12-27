@@ -14,6 +14,7 @@
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
 
     async function register(api, user, pin, tac) {
+        await navigator.storage?.persist?.(); // minta browser jangan buang kunci secara automatik
         const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
         const out = await post(api, "register", { pin, tac, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
         if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user }, user));
@@ -23,6 +24,7 @@
     const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 
     async function bioRegister(api, user, password) {
+        await navigator.storage?.persist?.();
         const cred = await navigator.credentials.create({ publicKey: {
             challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "M&E Connect" },
             user: { id: new TextEncoder().encode(user), name: user, displayName: user },
@@ -46,9 +48,49 @@
         return { id: bio.id, ctoken: c.ctoken, clientDataJSON: enc(r.clientDataJSON),
             authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) };
     }
-    const bioLogin = async api => post(api, "bio-login", await bioAssert(api));
+    const proof = async dev => {
+        if (!dev) return {};
+        const ts = Math.floor(Date.now() / 1000);
+        return { deviceId: dev.id, ts, signature: await sign(dev, `${ts}`) };
+    };
+    const bioLogin = async api => {
+        const bio = await bioAssert(api);
+        return post(api, "bio-login", { ...bio, ...await proof(await load((await load("bio")).user)) });
+    };
+    async function enroll(api, user, body) {
+        await navigator.storage?.persist?.();
+        const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
+        const out = await post(api, "enroll", { ...body, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
+        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user }, user));
+        return out;
+    }
 
-    window.meDevice = { load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key) };
+    window.meDevice = { proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key) };
+
+    // popup TrustME di peranti lama bila ada peranti baru
+    if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
+        const API = "https://me-connect-api.mech-elec-ranhill.workers.dev";
+        let busy = false;
+        window.mePolling = setInterval(async () => {
+            const user = localStorage.getItem("me_user");
+            if (busy || document.hidden || !window.UI || !localStorage.getItem("me_token") || !user) return;
+            busy = true;
+            try {
+                const dev = await load(user);
+                const list = dev && await post(API, "pending", await proof(dev));
+                const r = Array.isArray(list) && list.find(x => JSON.parse(x.agent).enroll);
+                if (r) {
+                    const number = await UI.dialog({ title: "TrustME", message: `${JSON.parse(r.agent).summary}\n\nJika bukan anda, tekan Batal.\nNombor pada peranti baru:`, input: "text", cancelText: "Batal", confirmText: "Seterusnya" });
+                    const pin = number && await UI.dialog({ title: "TrustME", message: "PIN peranti ini:", input: "password", cancelText: "Batal", confirmText: "Lulus" });
+                    if (pin) {
+                        const ts = Math.floor(Date.now() / 1000);
+                        const out = await post(API, "approve", { deviceId: dev.id, ts, id: r.id, number, pin, signature: await sign(dev, `${ts}:${r.id}:${number}`) });
+                        await UI.alert(out.success ? "Peranti baru diluluskan." : out.error, "TrustME");
+                    } else await new Promise(ok => setTimeout(ok, 300000));
+                }
+            } catch (_) { } finally { busy = false; }
+        }, 5000);
+    }
 
     // popup sahkan transaksi; pulangkan token 5 minit, atau null jika batal
     const cache = {};
