@@ -40,7 +40,7 @@
                         document.head.appendChild(sc);
                     });
                 }
-                const txn = await window.meTxn("https://" + API_HOST);
+                const txn = await window.meTxn("https://" + API_HOST, body);
                 if (txn) {
                     init.headers = new Headers(init.headers);
                     init.headers.set("X-TrustME", txn);
@@ -57,3 +57,10 @@
         return response;
     };
 })();
+
+// toast untuk semua page yang guna api-auth.js
+if (!window.toast) {
+    const t = document.createElement("script");
+    t.src = "toast.js";
+    document.head.appendChild(t);
+}

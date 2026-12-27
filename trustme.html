@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&display=swap">
 <link rel="stylesheet" href="trustme.css">
 <script src="api-auth.js"></script>
+<script src="toast.js"></script>
 </head>
 <body>
 <header><div>
@@ -15,11 +16,36 @@
 <p>Telefon anda, kunci kelulusan anda.</p>
 </div></header>
 <main>
+<section id="consent" hidden>
+<h2>Persetujuan penggunaan tandatangan</h2>
+<p class="hint" style="margin-top:12px">Signature dan initial anda digunakan untuk:</p>
+<ul class="hint" style="padding-left:18px">
+<li>Dicop pada Blue Form yang anda hantar (initial).</li>
+<li>Dicop pada dokumen yang anda luluskan (signature).</li>
+</ul>
+<p class="hint">Ia disimpan dalam database M&amp;E Connect dan dipaparkan pada dokumen berkaitan. Cop melalui TrustME dianggap sebagai tindakan anda, jadi lindungi PIN anda. Untuk tarik balik persetujuan, hubungi admin.</p>
+<button id="agree">Saya setuju</button>
+<a class="link" href="sections.html" style="margin-top:14px">Tidak setuju</a>
+</section>
 <section>
-<h2>Signature</h2>
-<p class="hint" id="sigMsg" role="status">Wajib sebelum TrustME diaktifkan. JPG atau PNG.</p>
-<img id="sigImg" alt="Signature anda" hidden style="display:block;max-width:100%;max-height:90px;margin:0 auto 10px;background:#fff;border-radius:8px">
-<input id="sigFile" type="file" accept="image/jpeg,image/png" aria-label="Pilih fail signature">
+<details>
+<summary style="cursor:pointer;font-weight:600">Apa itu TrustME?</summary>
+<p class="hint" style="margin:12px 0 0">TrustME ialah pengesahan transaksi M&amp;E Connect. Telefon anda didaftarkan sekali, kemudian anda sahkan submit Blue Form dan kelulusan dengan PIN, biometrik (pilihan) atau kelulusan di telefon.<br><br>TrustME bukan untuk login. Jangan kongsi PIN atau TAC dengan sesiapa, termasuk admin.</p>
+</details>
+</section>
+<section id="sigBox">
+<h2>Signature dan initial</h2>
+<p class="hint" id="sigMsg" role="status">Diperlukan sebelum aktifkan TrustME.</p>
+<div id="box_signature">
+<p class="hint" style="margin:6px 0">Signature</p>
+<img id="img_signature" alt="Signature anda" hidden style="display:block;max-width:100%;max-height:120px;margin:0 auto 8px;background:#fff;border-radius:12px">
+<input id="file_signature" type="file" accept="image/jpeg,image/png" aria-label="Fail signature">
+</div>
+<div id="box_initial">
+<p class="hint" style="margin:6px 0">Initial</p>
+<img id="img_initial" alt="Initial anda" hidden style="display:block;max-width:100%;max-height:90px;margin:0 auto 8px;background:#fff;border-radius:12px">
+<input id="file_initial" type="file" accept="image/jpeg,image/png" aria-label="Fail initial">
+</div>
 </section>
 <section>
 <h2>Aktifkan peranti</h2>
@@ -36,37 +62,16 @@
 <button id="go">Hantar TAC</button>
 </div>
 </section>
-<a class="link" href="approve.html">Luluskan permintaan kelulusan</a>
+<a class="link" href="approve.html">Luluskan permintaan transaksi</a>
 </main>
 <script src="mfa.js"></script>
 <script>
 const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
 const $ = id => document.getElementById(id);
-const say = t => { $('msg').textContent = t; };
+const say = (t, quiet) => { $('msg').textContent = t; if (!quiet) window.toast?.(t); };
 const user = localStorage.getItem('me_user');
 const isAdmin = localStorage.getItem('staff_id') === '0';
 if (!localStorage.getItem('me_token')) location.href = 'login.html';
-const staffId = localStorage.getItem('staff_id');
-let hasSig = isAdmin;
-function showSig(src) {
-    if (!src) return;
-    hasSig = true; $('sigImg').src = src; $('sigImg').hidden = false;
-}
-if (isAdmin) $('sigFile').closest('section').hidden = true;
-else fetch(`${API}/rest/v1/staff?id=eq.${encodeURIComponent(staffId)}&select=signature`)
-    .then(r => r.json()).then(rows => showSig(rows[0]?.signature)).catch(() => {});
-$('sigFile').onchange = () => {
-    const file = $('sigFile').files[0];
-    if (!file || !['image/jpeg', 'image/png'].includes(file.type)) return;
-    const reader = new FileReader();
-    reader.onload = async () => {
-        const res = await fetch(`${API}/staff/${encodeURIComponent(staffId)}`, { method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signature: reader.result }) }).catch(() => null);
-        $('sigMsg').textContent = res?.ok ? 'Signature disimpan.' : 'Signature gagal disimpan. Cuba lagi.';
-        if (res?.ok) showSig(reader.result);
-    };
-    reader.readAsDataURL(file);
-};
 if (isAdmin) { $('go').textContent = 'Daftar peranti'; $('s2').hidden = true; }
 
 // lampu langkah: semua sebelum n siap, n sedang dibuat
@@ -82,12 +87,11 @@ async function refresh() {
     const active = Array.isArray(out);
     step(active ? 4 : 3);
     $('form').hidden = active;
-    say(active ? 'Peranti ini sedia untuk sahkan transaksi.' : 'Menunggu admin. Kalau telefon ditukar atau ditolak, daftar semula.');
+    say(active ? 'Peranti ini sedia untuk sahkan transaksi.' : 'Menunggu admin. Kalau telefon ditukar atau ditolak, daftar semula.', true);
 }
 
 $('go').onclick = async () => {
     if (!/^\d{6}$/.test($('pin').value)) return say('PIN mesti 6 digit.');
-    if (!hasSig) return say('Upload signature dahulu.');
     $('go').disabled = true;
     try {
         if (!isAdmin && $('tac').hidden) {
@@ -104,9 +108,47 @@ $('go').onclick = async () => {
         $('form').hidden = true;
         say(`Beritahu admin kod ${out.code}. Buka semula page ini selepas diluluskan.`);
     } catch (e) { say('Tidak berjaya. Cuba lagi.'); }
-    finally { $('go').disabled = false; }
+    finally { $('go').disabled = !complete(); }
 };
 
+const staffId = localStorage.getItem('staff_id');
+const kinds = ['signature', 'initial'];
+let needs = { signature: true, initial: true };
+const complete = () => isAdmin || kinds.every(k => !needs[k] || !$('img_' + k).hidden);
+function show(kind, src) {
+    $('img_' + kind).src = src;
+    $('img_' + kind).hidden = !src;
+    $('go').disabled = !complete();
+}
+kinds.forEach(kind => $('file_' + kind).onchange = async () => {
+    const file = $('file_' + kind).files[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 500000) return $('sigMsg').textContent = 'Guna JPG atau PNG, maksimum 500 KB.';
+    const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
+    const res = await fetch(`${API}/staff/${staffId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [kind]: data }) });
+    if (!res.ok) return $('sigMsg').textContent = `${kind} gagal disimpan.`;
+    $('sigMsg').textContent = `${kind} disimpan.`;
+    toast(`${kind} disimpan.`, 'success');
+    show(kind, data);
+});
+if (isAdmin) $('sigBox').hidden = true;
+else {
+    kinds.forEach(k => show(k, ''));
+    meDevice.post(API, 'need', {}).then(n => {
+        needs = n;
+        kinds.forEach(k => { $('box_' + k).hidden = !n[k]; });
+        $('go').disabled = !complete();
+        if (!n.consented) gate(true);
+    });
+    // sebelum setuju, hanya bahagian persetujuan dipaparkan
+    const gate = on => document.querySelectorAll('main > section').forEach(s => { s.hidden = on ? s.id !== 'consent' : s.id === 'consent'; });
+    $('agree').onclick = async () => {
+        const out = await meDevice.post(API, 'consent', {});
+        if (out.success) gate(false);
+    };
+    fetch(`${API}/rest/v1/staff?id=eq.${staffId}&select=signature,initial`, { cache: 'no-store' })
+        .then(r => r.json()).then(rows => kinds.forEach(k => show(k, rows[0]?.[k] || '')));
+}
 refresh().catch(() => {});
 </script>
 </body>

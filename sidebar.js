@@ -114,16 +114,6 @@ class AppSidebar extends HTMLElement {
                     <input id="pePhone" class="pe-input" placeholder="Phone number">
                     <input id="peEmail" class="pe-input" placeholder="Email">
 
-                    <label class="pe-label">Initial (JPG/PNG)</label>
-                    <div class="pe-drop" id="peInitDrop">
-                        <input type="file" id="peInitFile" accept="image/jpeg,image/png" style="display:none;">
-                        <div id="peInitEmpty"><i class="fa-solid fa-pen-fancy"></i>Select initial file</div>
-                        <div class="pe-wrap" id="peInitWrap">
-                            <img id="peInitImg" src="" alt="Initial">
-                            <button type="button" class="pe-remove" id="peInitClear">Remove initial</button>
-                        </div>
-                    </div>
-
                     <div class="logout-actions">
                         <button class="cancel-btn" id="cancelProfile">Cancel</button>
                         <button class="edit-btn" id="saveProfile">Save</button>
@@ -131,17 +121,7 @@ class AppSidebar extends HTMLElement {
                 </div>
             </div>
 
-            <div class="logout-modal" id="sigWarnModal">
-                <div class="logout-box notice-box">
-                    <div class="notice-icon warning"><i class="fa-solid fa-triangle-exclamation"></i></div>
-                    <h3 id="sigWarnTitle">Signature Not Found</h3>
-                    <p id="sigWarnMsg">You need a signature before you can approve. Upload your signature now?</p>
-                    <div class="logout-actions">
-                        <button class="cancel-btn" id="sigWarnNo">Later</button>
-                        <button class="edit-btn" id="sigWarnYes">Upload Now</button>
-                    </div>
-                </div>
-            </div>
+            
 
             <div class="logout-modal" id="noticeModal">
                 <div class="logout-box notice-box">
@@ -179,7 +159,6 @@ class AppSidebar extends HTMLElement {
 
         this.profileBtn = this.querySelector("#profileBtn");
         this.profileModal = this.querySelector("#profileModal");
-        this.sigWarnModal = this.querySelector("#sigWarnModal");
         this.noticeModal = this.querySelector("#noticeModal");
         this.saveBtn = this.querySelector("#saveProfile");
 
@@ -234,7 +213,8 @@ class AppSidebar extends HTMLElement {
 
         this.logoutBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            this.logoutModal.classList.add("active");
+            UI.confirm("Logout daripada M&E Connect?", { confirmText: "Logout", cancelText: "Batal", danger: true })
+                .then(ok => { if (ok) this.logout(); });
         });
 
         this.querySelector("#cancelLogout").onclick = () => this.logoutModal.classList.remove("active");
@@ -247,27 +227,9 @@ class AppSidebar extends HTMLElement {
             if (e.target === this.profileModal) this.closeProfile();
         });
 
-        this.querySelector("#sigWarnNo").onclick = () => this.sigWarnModal.classList.remove("active");
-        this.querySelector("#sigWarnYes").onclick = () => {
-            this.sigWarnModal.classList.remove("active");
-            if (this.missingType === "signature") window.location.href = "trustme.html";
-            else this.openProfile();
-        };
-
         this.querySelector("#noticeOk").onclick = () => this.noticeModal.classList.remove("active");
         this.noticeModal.addEventListener("click", (e) => {
             if (e.target === this.noticeModal) this.noticeModal.classList.remove("active");
-        });
-
-        ["peInit"].forEach(p => {
-            const drop = this.querySelector(`#${p}Drop`);
-            const file = this.querySelector(`#${p}File`);
-            drop.addEventListener("click", () => file.click());
-            file.addEventListener("change", () => this.readImage(file, p));
-            this.querySelector(`#${p}Clear`).addEventListener("click", (e) => {
-                e.stopPropagation();
-                this.setImage(p, null);
-            });
         });
 
         this.subLinks.forEach(link => {
@@ -372,17 +334,7 @@ class AppSidebar extends HTMLElement {
     }
 
     showNotice(type, title, message) {
-        const icons = {
-            success: "fa-circle-check",
-            error: "fa-circle-xmark",
-            warning: "fa-triangle-exclamation"
-        };
-        const icon = this.querySelector("#noticeIcon");
-        icon.className = `notice-icon ${type}`;
-        icon.innerHTML = `<i class="fa-solid ${icons[type] || icons.warning}"></i>`;
-        this.querySelector("#noticeTitle").textContent = title;
-        this.querySelector("#noticeMsg").textContent = message;
-        this.noticeModal.classList.add("active");
+        UI.toast(`${title}: ${message}`, type);
     }
 
     async openProfile() {
@@ -408,7 +360,6 @@ class AppSidebar extends HTMLElement {
             this.querySelector("#peEmployee").value = row.employee_id || "";
             this.querySelector("#pePhone").value = row.phone_no || "";
             this.querySelector("#peEmail").value = row.email || "";
-            this.setImage("peInit", row.initial || null);
         } catch (e) {
             console.error(e);
             this.closeProfile();
@@ -427,33 +378,11 @@ class AppSidebar extends HTMLElement {
     promptMissing(type) {
         const isInitial = type === "initial";
         this.missingType = type;
-        this.querySelector("#sigWarnTitle").textContent = isInitial ? "Initial Not Found" : "Signature Not Found";
-        this.querySelector("#sigWarnMsg").textContent = isInitial
+        const text = isInitial
             ? "You need an initial before you can submit. Upload your initial now?"
             : "You need a signature before you can approve. Upload your signature now?";
-        this.sigWarnModal.classList.add("active");
-    }
-
-    readImage(input, prefix) {
-        const file = input.files && input.files[0];
-        if (!file) return;
-        if (file.type !== "image/jpeg" && file.type !== "image/png") {
-            input.value = "";
-            this.showNotice("warning", "Invalid File", "Please select a JPG or PNG file only.");
-            return;
-        }
-        const reader = new FileReader();
-        reader.onload = (e) => this.setImage(prefix, e.target.result);
-        reader.readAsDataURL(file);
-    }
-
-    setImage(prefix, base64) {
-        if (!this.images) this.images = {};
-        this.images[prefix] = base64;
-        this.querySelector(`#${prefix}Img`).src = base64 || "";
-        this.querySelector(`#${prefix}Empty`).style.display = base64 ? "none" : "block";
-        this.querySelector(`#${prefix}Wrap`).style.display = base64 ? "flex" : "none";
-        if (!base64) this.querySelector(`#${prefix}File`).value = "";
+        UI.confirm(text, { confirmText: "Upload Now", cancelText: "Later" })
+            .then(ok => { if (ok) window.location.href = "trustme.html"; });
     }
 
     async saveProfile() {
@@ -473,8 +402,7 @@ class AppSidebar extends HTMLElement {
             position: row.position,
             employee_id: val("#peEmployee"),
             phone_no: val("#pePhone"),
-            email: val("#peEmail"),
-            initial: this.images.peInit || null
+            email: val("#peEmail")
         };
 
         this.saveBtn.disabled = true;

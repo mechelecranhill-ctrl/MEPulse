@@ -542,6 +542,7 @@ if (localStorage.getItem("loggedIn") === "true" && localStorage.getItem("role") 
 <script src="sidebar.js" defer></script>
 <style>.header { padding-left: 74px; }</style>
 <link rel="stylesheet" href="brand.css">
+<script src="toast.js"></script>
 </head>
 
 <body>
@@ -847,7 +848,7 @@ function staffCardHtml(s, isActing = false, actingType = "", targetId = null) {
                         <i class="fa fa-sitemap"></i>
                     </button>
                     ` : ''}
-                    ${isAdminToken() ? `<button class="icon-btn" title="Reset peranti (hantar TAC)" onclick="resetDevice('${s.id}')"><i class="fa fa-key"></i></button>` : ''}
+                    ${isAdminToken() ? `<button class="icon-btn" title="Buang peranti" onclick="removeDevice('${s.id}')"><i class="fa fa-key"></i></button>` : ''}
                     <button class="icon-btn edit-btn" onclick="editStaff('${s.id}')">
                         <i class="fa fa-pen"></i>
                     </button>
@@ -1309,8 +1310,8 @@ function populatePositionDropdown(selectedValue = "") {
     }
 }
 
-function addNewPositionOption() {
-    let newPos = prompt("Enter new position title:");
+async function addNewPositionOption() {
+    let newPos = await UI.dialog({ message: "Enter new position title:", input: "text", cancelText: "Cancel" });
     if (!newPos) return;
     
     newPos = newPos.trim().toUpperCase();
@@ -1526,16 +1527,34 @@ function isAdminToken() {
         return p.sub === 0 && p.pos === 'admin';
     } catch (e) { return false; }
 }
-async function resetDevice(id) {
-    if (!confirm('Reset peranti staf ini dan hantar TAC ke emelnya?')) return;
+async function deviceApi(body) {
+    const res = await fetch(`${API_URL}/mfa/devices`, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { cache: 'no-store' });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error);
+    return data;
+}
+async function removeDevice(id) {
+    if (!await UI.confirm('Buang peranti staf ini?', { confirmText: 'Buang', cancelText: 'Batal', danger: true })) return;
+    try { await deviceApi({ action: 'remove', staff_id: Number(id) }); alert('Peranti dibuang'); }
+    catch (e) { alert(e.message); }
+}
+async function reviewDevices() {
     try {
-        const res = await fetch(`${API_URL}/mfa/reset`, {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ staff_id: Number(id) })
-        });
-        const data = await res.json();
-        alert(res.ok ? `TAC dihantar ke ${data.email} (sah 10 minit)` : data.error);
-    } catch (e) { alert('Tidak berjaya. Cuba lagi.'); }
+        const list = await deviceApi();
+        if (!list.length) return alert('Tiada permintaan');
+        for (const d of list) {
+            const who = d.staff_id === 0 ? 'ADMIN' : `${d.name} (${d.employee_id})`;
+            if (await UI.confirm(`Luluskan peranti?\n${who}\nKod pada skrin staf: ${d.code}\n${d.label}`, { confirmText: 'Lulus', cancelText: 'Tidak' })) await deviceApi({ action: 'approve', id: d.id });
+            else if (await UI.confirm('Tolak permintaan ini?', { confirmText: 'Tolak', cancelText: 'Biarkan', danger: true })) await deviceApi({ action: 'reject', id: d.id });
+        }
+    } catch (e) { alert(e.message); }
+}
+if (isAdminToken()) {
+    const b = document.createElement('button');
+    b.textContent = 'Kelulusan peranti';
+    b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:999;padding:12px 16px;border:0;border-radius:24px;background:#1E1B4B;color:#fff;font-weight:700';
+    b.onclick = reviewDevices;
+    document.body.appendChild(b);
 }
 </script>
 </body>
