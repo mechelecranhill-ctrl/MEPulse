@@ -18,6 +18,7 @@ button{width:100%;padding:16px;margin-top:12px;border:0;border-radius:12px;font-
 <button id="notify">Enable notifications</button>
 <script src="ui.js"></script>
 <script src="mfa.js"></script>
+<script src="trustme-ui.js"></script>
 <script>
 const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
 const msg = document.getElementById('msg'), list = document.getElementById('list');
@@ -43,14 +44,7 @@ document.getElementById('notify').onclick = async () => {
 
 async function approve(dev, r) {
     busy = true;
-    const number = await UI.dialog({ message: `${JSON.parse(r.agent).summary}\n\nNumber on the computer screen:`, input: 'text', cancelText: 'Cancel', confirmText: 'Next' });
-    const pin = number && await UI.dialog({ message: '6-digit PIN:', input: 'password', cancelText: 'Cancel', confirmText: 'Approve' });
-    const replace = pin && JSON.parse(r.agent).enroll ? await meDevice.pickSlot(r) : undefined;
-    if (pin && replace !== null) {
-        const ts = Math.floor(Date.now() / 1000);
-        const out = await meDevice.post(API, 'approve', { deviceId: dev.id, ts, id: r.id, number, pin, replace, signature: await meDevice.sign(dev, `${ts}:${r.id}:${number}`) });
-        alert(out.success ? 'Approved' : out.error);
-    }
+    await TrustMEUI.approve({ api: API, dev, r });
     busy = false;
 }
 

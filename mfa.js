@@ -86,16 +86,14 @@
             try {
                 const dev = await load(user);
                 const list = dev && await post(API, "pending", await proof(dev));
-                const r = Array.isArray(list) && list.find(x => JSON.parse(x.agent).enroll);
-                if (r) {
-                    const number = await UI.dialog({ title: "TrustME", message: `${JSON.parse(r.agent).summary}\n\nIf it was not you, press Cancel.\nNumber on the new device:`, input: "text", cancelText: "Batal", confirmText: "Seterusnya" });
-                    const pin = number && await UI.dialog({ title: "TrustME", message: "This device's PIN:", input: "password", cancelText: "Batal", confirmText: "Lulus" });
-                    const replace = pin ? await pickSlot(r) : null;
-                    if (pin && replace !== null) {
-                        const ts = Math.floor(Date.now() / 1000);
-                        const out = await post(API, "approve", { deviceId: dev.id, ts, id: r.id, number, pin, replace, signature: await sign(dev, `${ts}:${r.id}:${number}`) });
-                        await UI.alert(out.success ? "New device approved." : out.error, "TrustME");
-                    } else await new Promise(ok => setTimeout(ok, 300000));
+                if (Array.isArray(list) && window.TrustMEUI && !window.meOnboarded && !location.pathname.endsWith("trustme.html")) {
+                    window.meOnboarded = true;
+                    await TrustMEUI.onboard(API);
+                }
+                const r = Array.isArray(list) && Date.now() - (window.meAskedAt || 0) > 70000 && list.find(x => !window.meSeen?.has(x.id));
+                if (r && window.TrustMEUI) {
+                    (window.meSeen ||= new Set()).add(r.id);
+                    await TrustMEUI.approve({ api: API, dev, r });
                 }
             } catch (_) { } finally { busy = false; }
         }, 5000);
@@ -151,6 +149,7 @@
                 out.txn ? done(out.txn) : say(out.error);
             });
             q("phone").onclick = guard(async () => {
+                window.meAskedAt = Date.now();
                 const req = await post(api, "request", { tx: ask.tx });
                 if (!req.id) return say(req.error);
                 say(`Open approve.html on your phone and enter ${req.number}`);

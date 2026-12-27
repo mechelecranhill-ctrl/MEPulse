@@ -10,146 +10,41 @@
 <script src="toast.js"></script>
 </head>
 <body>
-<header><div>
-<a href="sections.html">Back</a>
-<h1>TrustME</h1>
-<p>Your phone, your approval key.</p>
-</div></header>
-<main>
-<section id="consent" hidden>
-<h2>Consent to use your signature</h2>
-<p class="hint" style="margin-top:12px">Your signature and initial are used to:</p>
-<ul class="hint" style="padding-left:18px">
-<li>Stamp Blue Forms you submit (initial).</li>
-<li>Stamp documents you approve (signature).</li>
-</ul>
-<p class="hint">They are stored in the M&amp;E Connect database and shown on related documents. A TrustME stamp counts as your action, so protect your PIN. To withdraw consent, contact the admin.</p>
-<button id="agree">I agree</button>
-<a class="link" href="sections.html" style="margin-top:14px">I do not agree</a>
-</section>
-<section>
-<details>
-<summary style="cursor:pointer;font-weight:600">What is TrustME?</summary>
-<p class="hint" style="margin:12px 0 0">TrustME confirms M&amp;E Connect transactions. Register your phone once, then confirm Blue Form submissions and approvals with a PIN, biometrics or your phone.<br><br>Never share your PIN or TAC, not even with the admin.</p>
-</details>
-</section>
-<section id="sigBox">
-<h2>Signature and initial</h2>
-<p class="hint" id="sigMsg" role="status">Required before setting up TrustME.</p>
-<div id="box_signature">
-<p class="hint" style="margin:6px 0">Signature</p>
-<img id="img_signature" alt="Your signature" hidden style="display:block;max-width:100%;max-height:120px;margin:0 auto 8px;background:#fff;border-radius:12px">
-<input id="file_signature" type="file" accept="image/jpeg,image/png" aria-label="Signature file">
-</div>
-<div id="box_initial">
-<p class="hint" style="margin:6px 0">Initial</p>
-<img id="img_initial" alt="Your initial" hidden style="display:block;max-width:100%;max-height:90px;margin:0 auto 8px;background:#fff;border-radius:12px">
-<input id="file_initial" type="file" accept="image/jpeg,image/png" aria-label="Initial file">
-</div>
-</section>
-<section>
-<h2>Activate device</h2>
-<p class="hint" id="msg" role="status">Set a PIN for this phone.</p>
-<ol>
-<li id="s1" class="now">Tetapkan 6-digit PIN</li>
-<li id="s2">Verify the email TAC</li>
-<li id="s3">Admin approval</li>
-<li id="s4">TrustME active</li>
-</ol>
-<div id="form">
-<input id="pin" type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="6-digit PIN">
-<input id="tac" inputmode="numeric" maxlength="6" placeholder="TAC" aria-label="TAC dari emel" autocomplete="one-time-code" hidden>
-<button id="go">Send TAC</button>
-</div>
-</section>
-<a class="link" href="approve.html">Approve transaction requests</a>
-</main>
+<script src="ui.js"></script>
 <script src="mfa.js"></script>
+<script src="trustme-ui.js"></script>
 <script>
 const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
-const $ = id => document.getElementById(id);
-const say = (t, quiet) => { $('msg').textContent = t; if (!quiet) window.toast?.(t); };
 const user = localStorage.getItem('me_user');
 const isAdmin = localStorage.getItem('staff_id') === '0';
-if (!localStorage.getItem('me_token')) location.href = 'login.html';
-if (isAdmin) { $('go').textContent = 'Register device'; $('s2').hidden = true; }
+const home = () => location.href = 'sections.html';
 
-// lampu langkah: semua sebelum n siap, n sedang dibuat
-function step(n) {
-    [1, 2, 3, 4].forEach(i => $('s' + i).className = i < n || n === 4 ? 'done' : i === n ? 'now' : '');
-}
-
-async function refresh() {
+// consent, signature, initial, then PIN
+async function start() {
+    if (!localStorage.getItem('me_token')) return location.href = 'login.html';
     const dev = await meDevice.load(user);
-    if (!dev) return;
-    const ts = Math.floor(Date.now() / 1000);
-    const out = await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) });
-    const active = Array.isArray(out);
-    step(active ? 4 : 3);
-    $('form').hidden = active;
-    say(active ? 'This device is ready to confirm transactions.' : 'Waiting for admin. If you changed phones or were rejected, register again.', true);
-}
-
-$('go').onclick = async () => {
-    if (!/^\d{6}$/.test($('pin').value)) return say('PIN must be 6 digits.');
-    $('go').disabled = true;
-    try {
-        if (!isAdmin && $('tac').hidden) {
-            const sent = await meDevice.post(API, 'tac', {});
-            if (!sent.sent) return say(sent.error);
-            $('tac').hidden = false;
-            $('go').textContent = 'Verify TAC';
-            step(2);
-            return say('TAC sent to your email. Valid for 10 minutes.');
-        }
-        const out = await meDevice.register(API, user, $('pin').value, $('tac').value.trim());
-        if (!out.id) return say(out.error);
-        step(3);
-        $('form').hidden = true;
-        say(`Give the admin this code: ${out.code}. Reopen this page after approval.`);
-    } catch (e) { say('Something went wrong. Try again.'); }
-    finally { $('go').disabled = !complete(); }
-};
-
-const staffId = localStorage.getItem('staff_id');
-const kinds = ['signature', 'initial'];
-let needs = { signature: true, initial: true };
-const complete = () => isAdmin || kinds.every(k => !needs[k] || !$('img_' + k).hidden);
-function show(kind, src) {
-    $('img_' + kind).src = src;
-    $('img_' + kind).hidden = !src;
-    $('go').disabled = !complete();
-}
-kinds.forEach(kind => $('file_' + kind).onchange = async () => {
-    const file = $('file_' + kind).files[0];
-    if (!file) return;
-    if (!['image/png', 'image/jpeg'].includes(file.type) || file.size > 500000) return $('sigMsg').textContent = 'Use JPG or PNG, max 500 KB.';
-    const data = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(file); });
-    const res = await fetch(`${API}/staff/${staffId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [kind]: data }) });
-    if (!res.ok) return $('sigMsg').textContent = `${kind} could not be saved.`;
-    $('sigMsg').textContent = `${kind} saved.`;
-    toast(`${kind} saved.`, 'success');
-    show(kind, data);
-});
-if (isAdmin) $('sigBox').hidden = true;
-else {
-    kinds.forEach(k => show(k, ''));
-    meDevice.post(API, 'need', {}).then(n => {
-        needs = n;
-        kinds.forEach(k => { $('box_' + k).hidden = !n[k]; });
-        $('go').disabled = !complete();
-        if (!n.consented) gate(true);
+    if (dev && Array.isArray(await meDevice.post(API, 'pending', await meDevice.proof(dev)))) return active();
+    sessionStorage.removeItem('tm_later');
+    if (!await TrustMEUI.onboard(API)) return home();
+    const { view, out } = await TrustMEUI.activate({
+        needTac: !isAdmin,
+        onClose: home,
+        sendTac: () => meDevice.post(API, 'tac', {}),
+        submit: (pin, tac) => meDevice.register(API, user, pin, tac)
     });
-    // sebelum setuju, hanya bahagian persetujuan dipaparkan
-    const gate = on => document.querySelectorAll('main > section').forEach(s => { s.hidden = on ? s.id !== 'consent' : s.id === 'consent'; });
-    $('agree').onclick = async () => {
-        const out = await meDevice.post(API, 'consent', {});
-        if (out.success) gate(false);
-    };
-    fetch(`${API}/rest/v1/staff?id=eq.${staffId}&select=signature,initial`, { cache: 'no-store' })
-        .then(r => r.json()).then(rows => kinds.forEach(k => show(k, rows[0]?.[k] || '')));
+    TrustMEUI.result(view, '', 'Waiting for admin', `Give the admin this code: ${out.code}. Reopen this page after approval.`, 'Done', home);
 }
-refresh().catch(() => {});
+function active() {
+    const view = TrustMEUI.screen();
+    view.x.onclick = home;
+    const change = async () => { sessionStorage.removeItem('tm_later'); view.close(); await TrustMEUI.onboard(API, true); active(); };
+    view.show('<div class="ico ok">✓</div><h2>TrustME is active</h2><p>This device is ready to confirm transactions.</p>', [
+        ['Approve requests', () => location.href = 'approve.html'],
+        ...(isAdmin ? [] : [['Change signature / initial', change, 'ghost']]),
+        ['Back', home, 'ghost']
+    ]);
+}
+start().catch(() => { TrustMEUI.screen().show('<h2>Unable to load</h2><p>Check your connection and try again.</p>', [['Retry', () => location.reload()], ['Back', home, 'ghost']]); });
 </script>
 </body>
 </html>

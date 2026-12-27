@@ -66,8 +66,8 @@ if (!window.toast) {
 }
 
 // muatkan TrustME pada semua page supaya popup peranti baru boleh muncul
-addEventListener("load", () => ["ui.js", "mfa.js"].forEach(src => {
-    if (src === "ui.js" ? window.UI : window.meDevice) return;
+addEventListener("load", () => ["ui.js", "mfa.js", "trustme-ui.js"].forEach(src => {
+    if (src === "ui.js" ? window.UI : src === "mfa.js" ? window.meDevice : window.TrustMEUI || document.querySelector('script[src="trustme-ui.js"]')) return;
     const sc = document.createElement("script");
     sc.src = src;
     document.head.appendChild(sc);

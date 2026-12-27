@@ -485,31 +485,28 @@ async function enrollDevice(r, user, dev){
         return;
     }
     const reset = forgot && r.known;
-    const lost = !reset && r.devices > 0 && !await UI.dialog({ title: "New device", message: "Approve with your old device?", confirmText: "Ya", cancelText: "Old device lost" });
-    const pin = await ask("Create a 6-digit PIN:", "password");
-    if (!pin) return;
-    if (!/^\d{6}$/.test(pin)) return showCustomPopup("PIN must be 6 digits.");
-    if (await ask("Confirm PIN:", "password") !== pin) return showCustomPopup("PINs do not match.");
-    const body = { ticket: r.ticket, step: "submit", pin, lost };
-    if (reset || !r.devices || lost) {
-        const sent = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "tac" });
-        if (!sent.sent) return showCustomPopup(sent.error);
-        body.tac = await ask("Enter the TAC from your email:", "text");
-        if (!body.tac) return;
-    }
-    const out = reset
-        ? await meDevice.post(API_URL, "enroll", { ...body, ...await meDevice.proof(dev) })
-        : await meDevice.enroll(API_URL, user, body);
-    if (out.success) return enter(out);
-    if (out.code) return showCustomPopup(`Give the admin this code: ${out.code}. Log in again after approval.`);
-    if (!out.number) return showCustomPopup(out.error);
-    showCustomPopup(`Open M&E Connect on your old device and enter ${out.number}. Keep this page open.`);
-    for (let i = 0; i < 100; i++) {
-        await new Promise(ok => setTimeout(ok, 3000));
+    const { view, out } = await TrustMEUI.activate({
+        needTac: reset || !r.devices,
+        canLose: !reset && r.devices > 0,
+        sendTac: () => meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "tac" }),
+        submit: async (pin, tac, lost) => {
+            const body = { ticket: r.ticket, step: "submit", pin, tac, lost };
+            return reset
+                ? meDevice.post(API_URL, "enroll", { ...body, ...await meDevice.proof(dev) })
+                : meDevice.enroll(API_URL, user, body);
+        }
+    });
+    const active = session => TrustMEUI.result(view, "ok", "TrustME is now active!", "This device is registered.", "Continue", () => enter(session));
+    if (out.success) return active(out);
+    if (out.code) return TrustMEUI.result(view, "", "Waiting for admin", `Give the admin this code: ${out.code}. Log in again after approval.`);
+    TrustMEUI.result(view, "", `Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload());
+    for (let i = 0; i < 30 && view.root.isConnected; i++) {
+        await new Promise(ok => setTimeout(ok, 2000));
         const s = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "status", id: out.id });
-        if (s.success) return enter(s);
+        if (s.success) return active(s);
+        if (s.error) return TrustMEUI.result(view, "bad", "Not approved", s.error);
     }
-    showCustomPopup("Timed out. Log in again.");
+    TrustMEUI.result(view, "", "Session expired", "Log in again.");
 }
 
 function enter(result){
@@ -705,6 +702,7 @@ function goBack(){
 #pinDone b{width:96px;height:96px;margin-bottom:24px;border-radius:50%;display:grid;place-items:center;background:rgba(16,185,129,.12);color:#10b981;font-size:48px;animation:pinPop .35s}
 @keyframes pinPop{from{opacity:0;transform:scale(.6)}}
 </style>
+<script src="trustme-ui.js"></script>
 <div id="pinScreen" hidden role="dialog" aria-modal="true" aria-labelledby="pinTitle">
     <div>
         <div id="pinLock"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
