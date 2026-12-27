@@ -22,16 +22,11 @@
 <div id="list"></div>
 <a class="link" href="trustme.html">Register this device</a>
 </section>
-<section>
-<h2>Biometric login</h2>
-<p class="hint" id="bioMsg" role="status"></p>
-<input id="pass" type="password" placeholder="Your password" aria-label="Password" autocomplete="current-password">
-<button id="bioGo">Enable biometrics on this device</button>
-<p class="hint">This password is also needed to remove a device.</p>
-</section>
+<div id="bio"></div>
 </main>
 <script src="ui.js"></script>
 <script src="mfa.js"></script>
+<script src="trustme-ui.js"></script>
 <script>
 const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
 const $ = id => document.getElementById(id);
@@ -44,7 +39,6 @@ async function load() {
     if (!out.devices) return $('msg').textContent = out.error;
     const here = (await meDevice.load(user))?.id;
     $('msg').textContent = out.devices.length ? '' : 'No registered devices.';
-    $('bioMsg').textContent = out.bio ? `${out.bio} biometric(s) active.` : 'Biometrics not enabled.';
     $('list').replaceChildren(...out.devices.map(d => {
         const row = document.createElement('div'), text = document.createElement('p'), del = document.createElement('button');
         text.className = 'hint';
@@ -57,22 +51,18 @@ async function load() {
 }
 
 async function remove(id) {
-    if (!$('pass').value) { $('pass').focus(); return toast('Enter your password first.'); }
-    if (!await UI.dialog({ message: 'Remove this device? Biometrics must be enabled again.', cancelText: 'Cancel', confirmText: 'Remove' })) return;
-    const out = await meDevice.post(API, 'remove-mine', { id, password: $('pass').value });
+    const password = await UI.dialog({ message: 'Enter your password to remove this device. Biometrics must be enabled again.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove' });
+    if (!password) return;
+    const out = await meDevice.post(API, 'remove-mine', { id, password });
     toast(out.success ? 'Device removed.' : out.error);
     load();
 }
 
-$('bioGo').onclick = async () => {
-    $('bioGo').disabled = true;
-    try {
-        const out = await meDevice.bioRegister(API, user, $('pass').value);
-        toast(out.success ? 'Biometrics enabled.' : out.error);
-        if (out.success) load();
-    } catch (e) { toast('Something went wrong. Try again.'); }
-    finally { $('bioGo').disabled = false; }
-};
+meDevice.load('bio').then(bio => TrustMEUI.biometric($('bio'), async password => {
+    const out = await meDevice.bioRegister(API, user, password);
+    if (out.success) load();
+    return out;
+}, bio?.user === user));
 load().catch(() => $('msg').textContent = 'Unable to load.');
 </script>
 </body>

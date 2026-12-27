@@ -56,7 +56,7 @@
             if (input) {
                 field = el('input');
                 field.type = input;
-                field.inputMode = input === 'text' ? 'text' : 'numeric';
+                field.inputMode = input === 'text' || input === 'password' ? 'text' : 'numeric';
                 field.autocomplete = 'off';
                 field.setAttribute('aria-label', String(message));
                 field.style.cssText = 'width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px;border:0;border-radius:10px;font-size:18px;text-align:center;background:#fff;color:#17163a';

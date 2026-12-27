@@ -74,10 +74,11 @@
         });
     }
     // papar halaman rujukan (tm-*.html) dalam iframe penuh, supaya CSS app tak ganggu
-    function frame(src) {
+    function frame(src, host) {
         return new Promise(ok => {
             const f = document.createElement("iframe");
             f.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483000";
+            if (host) f.style.cssText = "display:block;width:100%;height:720px;border:0;border-radius:20px";
             f.allow = "publickey-credentials-create *; publickey-credentials-get *";
             f.onload = () => {
                 const d = f.contentDocument, q = s => d.querySelector(s);
@@ -85,7 +86,7 @@
                 ok({ f, d, q });
             };
             f.src = src;
-            document.body.appendChild(f);
+            (host || document.body).appendChild(f);
         });
     }
     const hide = e => e.style.display = "none";
@@ -146,7 +147,9 @@
             q("#btnVerifyOtp").onclick = send;
             boxes[0].focus();
         });
-        q("#pinBiometricBtn").onclick = () => say(q("#pinMessage"), "Biometrics can be enabled after activation.");
+        q("#pinBiometricBtn").style.visibility = "hidden";
+        const hint = all("#step3 p").find(p => p.textContent.includes("Biometrics can be"));
+        if (hint) hide(hint);
         const askPin = (title, sub, error) => new Promise(done => {
             go(3);
             q("#pinTitle").textContent = title;
@@ -194,23 +197,32 @@
         }
     }
     // halaman biometrik; register() mesti pulangkan { success } atau { error }
-    async function biometric(register, onClose = () => { }) {
-        const { f, d, q } = await frame("tm-bio.html");
+    // bahagian biometrik dalam Profile; register(password) mesti pulangkan { success } atau { error }
+    async function biometric(host, register, enabled) {
+        const { d, q } = await frame("tm-bio.html", host);
         const show = name => ["Intro", "Scanning", "Success", "Error"].forEach(v => q("#view" + v).classList.toggle("hidden", v !== name));
-        const close = () => { f.remove(); onClose(); };
         hide(q("#btnSimSuccess").parentElement);
         hide(q("#toast"));
+        const pass = d.createElement("input"), msg = d.createElement("p");
+        pass.type = "password"; pass.placeholder = "Your password"; pass.autocomplete = "current-password";
+        pass.setAttribute("aria-label", "Password");
+        pass.className = "w-full py-3 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-center";
+        msg.className = "text-xs text-rose-500";
+        q("#btnActivate").before(pass, msg);
         const run = async () => {
+            if (!pass.value) { show("Intro"); msg.textContent = "Enter your password first."; return pass.focus(); }
+            msg.textContent = "";
             show("Scanning");
             let out;
-            try { out = await register(); } catch (e) { out = { error: "" }; }
-            if (out.success) return show("Success");
+            try { out = await register(pass.value); } catch (e) { out = {}; }
+            if (out.success) { pass.value = ""; return show("Success"); }
             if (out.error) q("#viewError h2 + p").textContent = out.error;
             show("Error"); shake(q("#errorIconBox"));
         };
         q("#btnActivate").onclick = q("#btnRetry").onclick = run;
-        for (const id of ["#btnSkip", "#headerBackBtn", "#btnUsePin", "#btnDone"]) q(id).onclick = close;
-        show("Intro");
+        for (const id of ["#btnUsePin", "#btnDone"]) q(id).onclick = () => show(id === "#btnDone" ? "Success" : "Intro");
+        q("#btnSkip").onclick = q("#headerBackBtn").onclick = () => location.href = "sections.html";
+        show(enabled ? "Success" : "Intro");
     }
     function result(view, kind, title, text, button = "Done", fn = () => view.close(), rows = []) {
         if (view.done) {
