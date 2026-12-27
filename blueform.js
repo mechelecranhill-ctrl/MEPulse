@@ -919,7 +919,7 @@ async function openBlueform(id) {
         document.getElementById('bulkPreviewCount').innerText = payload.data.work_id || '';
     } catch(e) {
         console.error(e);
-        UI.toast("Ralat memaparkan borang.", 'error');
+        UI.toast("Unable to display the form.", 'error');
     }
 }
 
@@ -938,7 +938,7 @@ async function openBlueformGroup(idsStr) {
             ids.length > 1 ? `Gabungan ${ids.length} Work Order` : (payload.data.work_id || '');
     } catch(e) {
         console.error(e);
-        UI.toast("Ralat memaparkan borang.", 'error');
+        UI.toast("Unable to display the form.", 'error');
     }
 }
 
@@ -949,11 +949,11 @@ function toggleBfGroup(className, isVisible){
 
 async function bulkDownloadBlueform() {
     const checked = [...document.querySelectorAll('.bf-checkbox:checked')];
-    if (checked.length === 0) { UI.toast("Sila pilih Blueform.", 'warn'); return; }
+    if (checked.length === 0) { UI.toast("Select a Blue Form.", 'warn'); return; }
 
     const container = document.getElementById('bulkPagesContainer');
     container.innerHTML = '';
-    document.getElementById('bulkPreviewCount').innerText = `Memuatkan ${checked.length} blueform...`;
+    document.getElementById('bulkPreviewCount').innerText = `Memuatkan ${checked.length} Blue Forms...`;
     document.getElementById('bulkPreviewPage').style.display = 'block';
 
     const contractId = currentContractId;
@@ -984,11 +984,11 @@ async function bulkDownloadBlueform() {
         });
 
         container.innerHTML = payloads.map(p => buildBlueformHTML(p)).join('');
-        document.getElementById('bulkPreviewCount').innerText = `${checked.length} Blueform — Sedia untuk Cetak`;
+        document.getElementById('bulkPreviewCount').innerText = `${checked.length} Blueform — Ready to Print`;
     } catch (e) {
         console.error(e);
-        UI.toast("Ralat memuatkan bulk blueform.", 'error');
-        document.getElementById('bulkPreviewCount').innerText = 'Ralat memuatkan data.';
+        UI.toast("Unable to load the Blue Forms.", 'error');
+        document.getElementById('bulkPreviewCount').innerText = 'Unable to load data.';
     }
 }
 

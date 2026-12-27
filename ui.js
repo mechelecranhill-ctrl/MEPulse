@@ -48,7 +48,7 @@
         const open = () => new Promise(resolve => {
             const card = el('div');
             card.setAttribute('role', 'group');
-            card.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:auto;max-width:400px;z-index:2147483646;background:#1E1B4B;color:#fff;border-radius:18px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:14px/1.5 system-ui';
+            card.style.cssText = 'position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);margin:auto;max-width:400px;z-index:2147483646;background:#1E1B4B;color:#fff;border-radius:18px;padding:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.55);font:14px/1.5 system-ui';
             const text = el('div', '', String(message));
             text.style.cssText = 'white-space:pre-line;margin-bottom:12px;font-weight:600';
             card.appendChild(text);
@@ -72,7 +72,7 @@
                 b.onclick = () => finish(ok);
                 row.appendChild(b);
             };
-            button(cancelText || 'Batal', 'rgba(255,255,255,.14)', '#fff', false);
+            button(cancelText || 'Cancel', 'rgba(255,255,255,.14)', '#fff', false);
             button(confirmText, danger ? '#dc2626' : '#F5B301', danger ? '#fff' : '#17163a', true);
             if (field) field.onkeydown = e => { if (e.key === 'Enter') finish(true); };
             card.appendChild(row);

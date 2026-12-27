@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,9 +13,9 @@ button{width:100%;padding:16px;margin-top:12px;border:0;border-radius:12px;font-
 </head>
 <body>
 <h2>TrustME</h2>
-<p id="msg">Memuatkan…</p>
+<p id="msg">Loading…</p>
 <div id="list"></div>
-<button id="notify">Aktifkan notifikasi</button>
+<button id="notify">Enable notifications</button>
 <script src="ui.js"></script>
 <script src="mfa.js"></script>
 <script>
@@ -26,29 +26,29 @@ let busy = false;
 document.getElementById('notify').onclick = async () => {
     try {
         const dev = (await meDevice.all())[0];
-        if (!dev) return alert('Aktifkan TrustME dahulu.');
-        if (!('PushManager' in window)) return alert('Browser ini tak sokong push. iPhone: tambah page ini ke Home Screen.');
-        if (await Notification.requestPermission() !== 'granted') return alert('Notifikasi tidak dibenarkan.');
+        if (!dev) return alert('Set up TrustME first.');
+        if (!('PushManager' in window)) return alert('This browser does not support push. iPhone: add this page to the Home Screen.');
+        if (await Notification.requestPermission() !== 'granted') return alert('Notifications are blocked.');
         const { key } = await meDevice.post(API, 'push-key', {});
-        if (!key) return alert('Push belum ditetapkan pada server.');
+        if (!key) return alert('Push is not configured on the server.');
         await navigator.serviceWorker.register('sw.js');
         const reg = await navigator.serviceWorker.ready;
         const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
         const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
         const ts = Math.floor(Date.now() / 1000);
         const out = await meDevice.post(API, 'subscribe', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`), endpoint: sub.endpoint });
-        alert(out.success ? 'Notifikasi diaktifkan.' : out.error);
-    } catch (e) { alert('Tidak berjaya. Cuba lagi.'); }
+        alert(out.success ? 'Notifications enabled.' : out.error);
+    } catch (e) { alert('Something went wrong. Try again.'); }
 };
 
 async function approve(dev, r) {
     busy = true;
-    const number = await UI.dialog({ message: `${JSON.parse(r.agent).summary}\n\nNombor pada skrin komputer:`, input: 'text', cancelText: 'Batal', confirmText: 'Seterusnya' });
-    const pin = number && await UI.dialog({ message: 'PIN 6 digit:', input: 'password', cancelText: 'Batal', confirmText: 'Lulus' });
+    const number = await UI.dialog({ message: `${JSON.parse(r.agent).summary}\n\nNumber on the computer screen:`, input: 'text', cancelText: 'Cancel', confirmText: 'Next' });
+    const pin = number && await UI.dialog({ message: '6-digit PIN:', input: 'password', cancelText: 'Cancel', confirmText: 'Approve' });
     if (pin) {
         const ts = Math.floor(Date.now() / 1000);
         const out = await meDevice.post(API, 'approve', { deviceId: dev.id, ts, id: r.id, number, pin, signature: await meDevice.sign(dev, `${ts}:${r.id}:${number}`) });
-        alert(out.success ? 'Diluluskan' : out.error);
+        alert(out.success ? 'Approved' : out.error);
     }
     busy = false;
 }
@@ -61,7 +61,7 @@ async function check() {
         const out = await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) });
         if (Array.isArray(out)) out.forEach(r => found.push({ dev, r }));
     }
-    msg.textContent = found.length ? 'Ada permintaan kelulusan. Jika bukan anda, jangan lulus.' : 'Tiada permintaan.';
+    msg.textContent = found.length ? 'You have an approval request. If it was not you, do not approve.' : 'No requests.';
     list.replaceChildren(...found.map(({ dev, r }) => {
         const b = document.createElement('button');
         b.textContent = `${dev.user} · ${JSON.parse(r.agent).summary}`;

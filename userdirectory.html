@@ -405,7 +405,7 @@ body:not(.guest) .logout-top-btn {
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     justify-content: center;
-    align-items: flex-end; 
+    align-items: center; 
     z-index: 9999;
 }
 
@@ -413,7 +413,7 @@ body:not(.guest) .logout-top-btn {
     background: var(--bg-card);
     width: 100%;
     max-width: min(100%, 30rem);
-    border-radius: 20px 20px 0 0; 
+    border-radius: 20px; margin: 0 12px; 
     padding: 20px;
     box-shadow: 0 -10px 30px rgba(0,0,0,0.1);
     animation: slideUp 0.25s ease-out;
@@ -848,7 +848,7 @@ function staffCardHtml(s, isActing = false, actingType = "", targetId = null) {
                         <i class="fa fa-sitemap"></i>
                     </button>
                     ` : ''}
-                    ${isAdminToken() ? `<button class="icon-btn" title="Buang peranti" onclick="removeDevice('${s.id}')"><i class="fa fa-key"></i></button>` : ''}
+                    ${isAdminToken() ? `<button class="icon-btn" title="Remove device" onclick="removeDevice('${s.id}')"><i class="fa fa-key"></i></button>` : ''}
                     <button class="icon-btn edit-btn" onclick="editStaff('${s.id}')">
                         <i class="fa fa-pen"></i>
                     </button>
@@ -1534,24 +1534,24 @@ async function deviceApi(body) {
     return data;
 }
 async function removeDevice(id) {
-    if (!await UI.confirm('Buang peranti staf ini?', { confirmText: 'Buang', cancelText: 'Batal', danger: true })) return;
-    try { await deviceApi({ action: 'remove', staff_id: Number(id) }); alert('Peranti dibuang'); }
+    if (!await UI.confirm('Remove this staff member’s devices?', { confirmText: 'Remove', cancelText: 'Cancel', danger: true })) return;
+    try { await deviceApi({ action: 'remove', staff_id: Number(id) }); alert('Device removed'); }
     catch (e) { alert(e.message); }
 }
 async function reviewDevices() {
     try {
         const list = await deviceApi();
-        if (!list.length) return alert('Tiada permintaan');
+        if (!list.length) return alert('No requests');
         for (const d of list) {
             const who = d.staff_id === 0 ? 'ADMIN' : `${d.name} (${d.employee_id})`;
-            if (await UI.confirm(`Luluskan peranti?\n${who}\nKod pada skrin staf: ${d.code}\n${d.label}`, { confirmText: 'Lulus', cancelText: 'Tidak' })) await deviceApi({ action: 'approve', id: d.id });
+            if (await UI.confirm(`Approve device?\n${who}\nCode on the staff screen: ${d.code}\n${d.label}`, { confirmText: 'Approve', cancelText: 'Tidak' })) await deviceApi({ action: 'approve', id: d.id });
             else if (await UI.confirm('Tolak permintaan ini?', { confirmText: 'Tolak', cancelText: 'Biarkan', danger: true })) await deviceApi({ action: 'reject', id: d.id });
         }
     } catch (e) { alert(e.message); }
 }
 if (isAdminToken()) {
     const b = document.createElement('button');
-    b.textContent = 'Kelulusan peranti';
+    b.textContent = 'Device approvals';
     b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:999;padding:12px 16px;border:0;border-radius:24px;background:#1E1B4B;color:#fff;font-weight:700';
     b.onclick = reviewDevices;
     document.body.appendChild(b);

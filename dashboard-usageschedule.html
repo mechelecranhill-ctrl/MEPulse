@@ -814,7 +814,7 @@
                     type="text"
                     readonly
                     style="width:100%; padding:8px; border:1px solid #ccc; border-radius:6px; font-size:.75rem; background:#FFFFFF; color:#666; cursor:not-allowed;">
-                <small style="color: #666; font-size: .625rem;">* Format dijana automatik dari Kod Kontrak dan tidak boleh diedit.</small>
+                <small style="color: #666; font-size: .625rem;">* Generated from the Contract Code and cannot be edited.</small>
             </div>     
             
             <div id="dynamicRowsContainer"></div>
@@ -863,7 +863,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <div id="districtTabs" style="margin-top:10px;margin-bottom:10px;display:flex;gap:6px;flex-wrap:wrap;"></div>
                 <h3 style="margin:0;"><i class="fa-solid fa-list-check" style="margin-right: 10px; color: var(--ios-blue);"></i> Work Orders & Claims</h3>
-                <input type="text" id="tableSearch" placeholder="Cari ID Kerja atau Lokasi..." style="padding:10px;border-radius:10px;border:1px solid #ddd;width:250px;max-width:100%;">
+                <input type="text" id="tableSearch" placeholder="Search Work ID or Location..." style="padding:10px;border-radius:10px;border:1px solid #ddd;width:250px;max-width:100%;">
             </div>
 
             <table class="desktop-table">
@@ -951,14 +951,14 @@ async function renderPdfPagesAsElements(pdfUrl) {
             canvas.width = 0; canvas.height = 0;
         }
     } catch (err) {
-        console.error('Gagal render PDF:', pdfUrl, err);
+        console.error('Failed to render PDF:', pdfUrl, err);
         const errDiv = document.createElement('div');
         errDiv.className = 'print-page';
         errDiv.style.cssText = 'width:210mm;min-height:297mm;background:white;display:flex;align-items:center;justify-content:center;text-align:center;';
         errDiv.innerHTML = `<div>
             <i class="fa-solid fa-triangle-exclamation" style="font-size:1.25rem;color:#f59e0b;display:block;margin-bottom:8px;"></i>
-            <p style="font-size:.8125rem;color:#4b5563;">Gagal papar PDF.</p>
-            <a href="${pdfUrl}" target="_blank" style="color:#213448;text-decoration:underline;font-size:.6875rem;">Buka PDF dalam tab baru</a>
+            <p style="font-size:.8125rem;color:#4b5563;">Unable to display PDF.</p>
+            <a href="${pdfUrl}" target="_blank" style="color:#213448;text-decoration:underline;font-size:.6875rem;">Open PDF in a new tab</a>
         </div>`;
         pages.push(errDiv);
     }
@@ -984,7 +984,7 @@ async function fetchLinkedQuotationPdfs(workIds) {
         const quotes = await qRes.json();
         return (quotes || []).map(q => q.pdf_url).filter(Boolean);
     } catch (qe) {
-        console.error('Gagal ambil quotation untuk', workIds, qe);
+        console.error('Failed to get quotation for', workIds, qe);
         return [];
     }
 }
@@ -1018,17 +1018,17 @@ async function openFullSetBundle(idsStr) {
         document.getElementById('bulkPreviewCount').innerText = '';
     } catch (e) {
         console.error(e);
-        container.innerHTML = `<div style="color:#f87171;padding:20px;font-family:monospace;font-size:.75rem;">Ralat bundling dokumen: ${e.message}</div>`;
+        container.innerHTML = `<div style="color:#f87171;padding:20px;font-family:monospace;font-size:.75rem;">Document bundling error: ${e.message}</div>`;
     }
 }
 
 async function bulkDownloadBlueform() {
     const checked = [...document.querySelectorAll('.bf-checkbox:checked')];
-    if (checked.length === 0) { UI.toast("Sila pilih Blueform.", 'warn'); return; }
+    if (checked.length === 0) { UI.toast("Select a Blue Form.", 'warn'); return; }
 
     const container = document.getElementById('bulkPagesContainer');
     container.innerHTML = '';
-    document.getElementById('bulkPreviewCount').innerText = `Memuatkan ${checked.length} blueform...`;
+    document.getElementById('bulkPreviewCount').innerText = `Memuatkan ${checked.length} Blue Forms...`;
     document.getElementById('bulkPreviewPage').style.display = 'block';
 
     const contractId = currentContractId;
@@ -1082,11 +1082,11 @@ const linkedPdfs = workIdList
             }
         }
 
-        document.getElementById('bulkPreviewCount').innerText = `${checked.length} Blueform — Sedia untuk Cetak`;
+        document.getElementById('bulkPreviewCount').innerText = `${checked.length} Blueform — Ready to Print`;
     } catch (e) {
         console.error(e);
-        UI.toast("Ralat memuatkan bulk blueform.", 'error');
-        document.getElementById('bulkPreviewCount').innerText = 'Ralat memuatkan data.';
+        UI.toast("Unable to load the Blue Forms.", 'error');
+        document.getElementById('bulkPreviewCount').innerText = 'Unable to load data.';
     }
 }
 
@@ -1108,7 +1108,7 @@ function debounce(fn, delay){
 
 async function openTemplate() {
     const id = currentContractId;
-    if(!id){ UI.toast("Tiada kontrak dipilih.", 'warn'); return; }
+    if(!id){ UI.toast("No contract selected.", 'warn'); return; }
     const res = await fetch(`${API_URL}/rest/v1/contract?id=eq.${id}`, { headers });
     const data = await res.json();
     const contract = data[0];
@@ -1143,7 +1143,7 @@ async function saveTemplate() {
         method: 'PATCH', headers,
         body: JSON.stringify({ reference: prefix })
     });
-    UI.toast("Konfigurasi template berjaya dikemas kini!", 'success');
+    UI.toast("Template settings updated!", 'success');
     closeTemplate();
 }
 
@@ -1213,13 +1213,13 @@ async function loadSingleContract(id){
     currentContractId = id;
     loadSettings(id);
     document.getElementById('tableWrapper').style.display = 'block';
-    document.getElementById('viewTitle').innerText = 'Memuatkan\u2026';
+    document.getElementById('viewTitle').innerText = 'Loading\u2026';
     showSkeleton();
     try{
         const res = await fetch(`${API_URL}/rest/v1/contract?id=eq.${id}`, { headers });
         const data = await res.json();
         const c = data[0];
-        if(!c) throw new Error('Kontrak tidak dijumpai');
+        if(!c) throw new Error('Contract not found');
         areaPriority = {};
         const areaList = (c.area_code || '').split(',').map(a => a.trim().toUpperCase()).filter(a => a.length > 0);
         areaList.forEach((a,i)=>{ areaPriority[a] = i + 1; });
@@ -1352,7 +1352,7 @@ function renderTable(data, showArea = true){
         </tr>`;
     });
     
-    tbody.innerHTML = html || '<tr><td colspan="10" class="empty-row">Tiada rekod sepadan.</td></tr>';
+    tbody.innerHTML = html || '<tr><td colspan="10" class="empty-row">No matching records.</td></tr>';
     updateSelBar();
     if(window.innerWidth <= 768){ renderMobileCards(data); }
 }
@@ -1440,7 +1440,7 @@ function generateDistrictTabs(data){
     const container = document.getElementById("districtTabs");
     let districts = [...new Set(data.map(w => w.district || "LAIN"))];
     const attr = v => String(v).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
-    let html = `<div class="district-tab" data-district="ALL" onclick="filterDistrict(this.dataset.district,this)">SEMUA<span class="dt-count">${data.length}</span></div>`;
+    let html = `<div class="district-tab" data-district="ALL" onclick="filterDistrict(this.dataset.district,this)">ALL<span class="dt-count">${data.length}</span></div>`;
     districts.forEach(d=>{
         const n = data.filter(w => (w.district || "LAIN") === d).length;
         html += `<div class="district-tab" data-district="${attr(d)}" onclick="filterDistrict(this.dataset.district,this)">${attr(d)}<span class="dt-count">${n}</span></div>`;
@@ -1571,9 +1571,9 @@ function showSkeleton(){
 }
 function showLoadError(){
     ['contractKpi','interimHead','interimBody','mobileCardContainer'].forEach(i => { const el = document.getElementById(i); if(el) el.innerHTML = ''; });
-    document.getElementById('viewTitle').innerText = 'Gagal memuatkan';
+    document.getElementById('viewTitle').innerText = 'Failed to load';
     document.getElementById('workOrderTbody').innerHTML =
-        '<tr><td colspan="10" class="empty-row">Data tidak dapat dimuatkan. <button type="button" class="btn-action" style="background:#333;" onclick="location.reload()">Cuba lagi</button></td></tr>';
+        '<tr><td colspan="10" class="empty-row">Unable to load data. <button type="button" class="btn-action" style="background:#333;" onclick="location.reload()">Try again</button></td></tr>';
 }
 
 /* ===== Section: chip, hover tooltip, popup ===== */
@@ -1919,7 +1919,7 @@ function buildInterimMatrix(contract, interims, workorders, voBreakdown = {}) {
 /* ===== Download CSV (senarai Work Orders & Claims yang sedang dipaparkan) ===== */
 function downloadCsv(){
     const rows = Array.isArray(currentTableData) ? currentTableData : [];
-    if(!rows.length){ UI.toast("Tiada data untuk dimuat turun.", 'warn'); return; }
+    if(!rows.length){ UI.toast("No data to download.", 'warn'); return; }
 
     const contract = currentContractData || {};
     const sections = contract.contract_sections_breakdown || {};
@@ -1985,7 +1985,7 @@ async function updateStatus(id, status){
 
         renderTable(currentTableData, currentView === "AREA");
         buildInterimMatrix(currentContractData, currentInterimsData, allWorks, currentContractData.vo_breakdown || {});
-    }catch(e){ console.error(e); UI.toast("Gagal update status", 'error'); }
+    }catch(e){ console.error(e); UI.toast("Failed to update status", 'error'); }
 }
 
 async function updateStatusGroup(idsStr, status){
@@ -2006,7 +2006,7 @@ async function updateStatusGroup(idsStr, status){
 
         renderTable(currentTableData, currentView === "AREA");
         buildInterimMatrix(currentContractData, currentInterimsData, allWorks, currentContractData.vo_breakdown || {});
-    }catch(e){ console.error(e); UI.toast("Gagal update status group", 'error'); }
+    }catch(e){ console.error(e); UI.toast("Failed to update status group", 'error'); }
 }
 </script>
 </body>

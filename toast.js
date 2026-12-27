@@ -1,15 +1,18 @@
 // Toast seragam: gantikan popup mesej pada semua page
 (function () {
+    const css = document.createElement("style");
+    css.textContent = ".ui-toasts,#appToastContainer,.toast-stack{top:50%!important;bottom:auto!important;left:50%!important;right:auto!important;transform:translate(-50%,-50%)!important}";
+    document.documentElement.appendChild(css);
     const KEY = "me_toast";
     function toast(message, type) {
         const text = String(message ?? "");
-        const kind = type || (/gagal|salah|ralat|error|tidak|tiada|failed|invalid/i.test(text) ? "error"
-            : /berjaya|disimpan|diaktifkan|dihantar|success|saved/i.test(text) ? "success" : "info");
+        const kind = type || (/gagal|salah|wrong|denied|unable|cannot|not |ralat|error|tidak|tiada|failed|invalid/i.test(text) ? "error"
+            : /approved|enabled|sent|removed|updated|berjaya|disimpan|diaktifkan|dihantar|success|saved/i.test(text) ? "success" : "info");
         let box = document.getElementById("me-toasts");
         if (!box) {
             box = document.createElement("div");
             box.id = "me-toasts";
-            box.style.cssText = "position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:16px;margin:auto;max-width:380px;z-index:2147483647;display:grid;gap:8px;pointer-events:none";
+            box.style.cssText = "position:fixed;top:50%;transform:translateY(-50%);left:16px;right:16px;margin:auto;max-width:380px;z-index:2147483647;display:grid;gap:8px;pointer-events:none";
             (document.body || document.documentElement).appendChild(box);
         }
         const item = document.createElement("div");

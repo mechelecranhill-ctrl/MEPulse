@@ -80,12 +80,12 @@
                 const list = dev && await post(API, "pending", await proof(dev));
                 const r = Array.isArray(list) && list.find(x => JSON.parse(x.agent).enroll);
                 if (r) {
-                    const number = await UI.dialog({ title: "TrustME", message: `${JSON.parse(r.agent).summary}\n\nJika bukan anda, tekan Batal.\nNombor pada peranti baru:`, input: "text", cancelText: "Batal", confirmText: "Seterusnya" });
-                    const pin = number && await UI.dialog({ title: "TrustME", message: "PIN peranti ini:", input: "password", cancelText: "Batal", confirmText: "Lulus" });
+                    const number = await UI.dialog({ title: "TrustME", message: `${JSON.parse(r.agent).summary}\n\nIf it was not you, press Cancel.\nNumber on the new device:`, input: "text", cancelText: "Batal", confirmText: "Seterusnya" });
+                    const pin = number && await UI.dialog({ title: "TrustME", message: "This device's PIN:", input: "password", cancelText: "Batal", confirmText: "Lulus" });
                     if (pin) {
                         const ts = Math.floor(Date.now() / 1000);
                         const out = await post(API, "approve", { deviceId: dev.id, ts, id: r.id, number, pin, signature: await sign(dev, `${ts}:${r.id}:${number}`) });
-                        await UI.alert(out.success ? "Peranti baru diluluskan." : out.error, "TrustME");
+                        await UI.alert(out.success ? "New device approved." : out.error, "TrustME");
                     } else await new Promise(ok => setTimeout(ok, 300000));
                 }
             } catch (_) { } finally { busy = false; }
@@ -101,18 +101,18 @@
         if (pending) return pending.then(() => window.meTxn(api, ask));
         return (pending = new Promise(resolve => {
             const box = document.createElement("div");
-            box.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:340px;z-index:99999;filter:drop-shadow(0 12px 28px rgba(0,0,0,.35))";
+            box.style.cssText = "position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);height:fit-content;margin:auto;max-width:340px;z-index:99999;filter:drop-shadow(0 12px 28px rgba(0,0,0,.35))";
             const btn = "width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;font-weight:700";
             box.innerHTML = `<div style="background:#fff;color:#111;border-radius:20px;padding:24px;width:100%;max-width:340px;box-sizing:border-box;text-align:center">
                 <h3 style="margin:0 0 8px">TrustME</h3>
                 <p data-what style="font-weight:700;font-size:14px;margin:0 0 12px"></p>
-                <input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="PIN 6 digit" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
+                <input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
                 <p data-msg style="font-size:14px"></p>
-                <button type="button" data-ok style="${btn};background:#1E1B4B;color:#fff">Sahkan dengan PIN</button>
-                <button type="button" data-bio hidden style="${btn};background:#F5B301;color:#17163a">Sahkan dengan biometrik</button>
-                <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Luluskan di telefon</button>
-                <a href="trustme.html" style="display:block;margin-top:12px;font-size:13px">Aktifkan TrustME</a>
-                <button type="button" data-no style="${btn};background:none;color:#666">Batal</button></div>`;
+                <button type="button" data-ok style="${btn};background:#1E1B4B;color:#fff">Confirm with PIN</button>
+                <button type="button" data-bio hidden style="${btn};background:#F5B301;color:#17163a">Confirm with biometrics</button>
+                <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Approve on phone</button>
+                <a href="trustme.html" style="display:block;margin-top:12px;font-size:13px">Set up TrustME</a>
+                <button type="button" data-no style="${btn};background:none;color:#666">Cancel</button></div>`;
             document.body.appendChild(box);
             box.querySelector("[data-what]").textContent = ask.summary;
             const q = k => box.querySelector(`[data-${k}]`);
@@ -123,11 +123,11 @@
                 if (txn) cache[ask.scope] = { txn, until: Date.now() + 110000 };
                 resolve(txn);
             };
-            const guard = fn => async () => { try { await fn(); } catch (e) { say("Tidak berjaya. Cuba lagi."); } };
+            const guard = fn => async () => { try { await fn(); } catch (e) { say("Something went wrong. Try again."); } };
             q("no").onclick = () => done(null);
             q("ok").onclick = guard(async () => {
                 const dev = await load(localStorage.getItem("me_user"));
-                if (!dev) return say("Peranti ini belum aktif TrustME.");
+                if (!dev) return say("TrustME is not active on this device.");
                 const ts = Math.floor(Date.now() / 1000);
                 const out = await post(api, "authorize", { deviceId: dev.id, tx: ask.tx, ts, pin: q("pin").value, signature: await sign(dev, `${ts}`) });
                 out.txn ? done(out.txn) : say(out.error);
@@ -135,7 +135,7 @@
             load("bio").then(bio => { q("bio").hidden = bio?.user !== localStorage.getItem("me_user"); });
             q("bio").onclick = guard(async () => {
                 const dev = await load(localStorage.getItem("me_user"));
-                if (!dev) return say("Peranti ini belum aktif TrustME.");
+                if (!dev) return say("TrustME is not active on this device.");
                 const bio = await bioAssert(api);
                 const ts = Math.floor(Date.now() / 1000);
                 const out = await post(api, "authorize", { deviceId: dev.id, tx: ask.tx, ts, bio, signature: await sign(dev, `${ts}`) });
@@ -144,13 +144,13 @@
             q("phone").onclick = guard(async () => {
                 const req = await post(api, "request", { tx: ask.tx });
                 if (!req.id) return say(req.error);
-                say(`Buka approve.html di telefon dan masukkan nombor ${req.number}`);
+                say(`Open approve.html on your phone and enter ${req.number}`);
                 for (let i = 0; i < 40 && !closed; i++) {
                     await new Promise(r => setTimeout(r, 3000));
                     const out = await post(api, "status", { id: req.id });
                     if (!out.waiting) return out.txn ? done(out.txn) : say(out.error);
                 }
-                say("Tamat masa. Cuba lagi.");
+                say("Timed out. Try again.");
             });
         }));
     };

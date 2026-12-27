@@ -474,33 +474,33 @@ let forgot = false;
 const ask = (message, input) => UI.dialog({ title: "TrustME", message, input, cancelText: "Batal", confirmText: "Seterusnya" });
 
 async function enrollDevice(r, user, dev){
-    if (r.pending) return showCustomPopup(`Menunggu kelulusan admin. Kod: ${r.pending}`);
+    if (r.pending) return showCustomPopup(`Waiting for admin approval. Code: ${r.pending}`);
     const reset = forgot && r.known;
-    const lost = !reset && r.devices > 0 && !await UI.dialog({ title: "Peranti baru", message: "Luluskan menggunakan peranti lama anda?", confirmText: "Ya", cancelText: "Peranti lama hilang" });
-    const pin = await ask("Cipta PIN 6 digit:", "password");
+    const lost = !reset && r.devices > 0 && !await UI.dialog({ title: "New device", message: "Approve with your old device?", confirmText: "Ya", cancelText: "Old device lost" });
+    const pin = await ask("Create a 6-digit PIN:", "password");
     if (!pin) return;
-    if (!/^\d{6}$/.test(pin)) return showCustomPopup("PIN mesti 6 digit.");
-    if (await ask("Sahkan PIN:", "password") !== pin) return showCustomPopup("PIN tidak sama.");
+    if (!/^\d{6}$/.test(pin)) return showCustomPopup("PIN must be 6 digits.");
+    if (await ask("Confirm PIN:", "password") !== pin) return showCustomPopup("PINs do not match.");
     const body = { ticket: r.ticket, step: "submit", pin, lost };
     if (reset || !r.devices || lost) {
         const sent = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "tac" });
         if (!sent.sent) return showCustomPopup(sent.error);
-        body.tac = await ask("Masukkan TAC dari emel:", "text");
+        body.tac = await ask("Enter the TAC from your email:", "text");
         if (!body.tac) return;
     }
     const out = reset
         ? await meDevice.post(API_URL, "enroll", { ...body, ...await meDevice.proof(dev) })
         : await meDevice.enroll(API_URL, user, body);
     if (out.success) return enter(out);
-    if (out.code) return showCustomPopup(`Beritahu admin kod ${out.code}. Login semula selepas diluluskan.`);
+    if (out.code) return showCustomPopup(`Give the admin this code: ${out.code}. Log in again after approval.`);
     if (!out.number) return showCustomPopup(out.error);
-    showCustomPopup(`Buka M&E Connect pada peranti lama dan masukkan nombor ${out.number}. Jangan tutup page ini.`);
+    showCustomPopup(`Open M&E Connect on your old device and enter ${out.number}. Keep this page open.`);
     for (let i = 0; i < 100; i++) {
         await new Promise(ok => setTimeout(ok, 3000));
         const s = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "status", id: out.id });
         if (s.success) return enter(s);
     }
-    showCustomPopup("Tamat masa. Login semula.");
+    showCustomPopup("Timed out. Log in again.");
 }
 
 function enter(result){
@@ -538,7 +538,7 @@ async function login(){
         }
 
         if(!res.ok || !result.success || !result.staff){
-            await showCustomPopup(result.error || "Employee ID atau Password tidak sah.");
+            await showCustomPopup(result.error || "Wrong Employee ID or password.");
             return;
         }
 
@@ -668,13 +668,13 @@ function goBack(){
 ['me-connect-cache', 'me-connect-cache-usage', 'me-connect-forms-cache', 'me-connect-summary-cache', 'me-connect-etag']
     .forEach(name => { try { indexedDB.deleteDatabase(name); } catch (_) {} });
 </script>
-<div id="pinBox" hidden style="position:fixed;left:16px;right:16px;bottom:16px;margin:auto;z-index:1000;box-shadow:0 12px 32px rgba(0,0,0,.35);width:calc(100% - 32px);max-width:320px;box-sizing:border-box;border:0;border-radius:20px;padding:24px;text-align:center;background:#fff;color:#17163a">
+<div id="pinBox" hidden style="position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);margin:auto;z-index:1000;box-shadow:0 0 0 100vmax rgba(0,0,0,.55);width:calc(100% - 32px);max-width:320px;box-sizing:border-box;border:0;border-radius:20px;padding:24px;text-align:center;background:#fff;color:#17163a">
     <h3 id="pinUser" style="margin:0 0 12px"></h3>
-    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="PIN 6 digit" aria-label="PIN 6 digit" style="width:100%;box-sizing:border-box;padding:12px;font-size:20px;text-align:center;border:1px solid #ccc;border-radius:10px">
+    <input id="pinInput" type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" aria-label="6-digit PIN" style="width:100%;box-sizing:border-box;padding:12px;font-size:20px;text-align:center;border:1px solid #ccc;border-radius:10px">
     <p id="pinMsg" role="status" style="color:#b91c1c;font-size:13px"></p>
-    <button type="button" id="pinOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Masuk</button>
-    <button type="button" id="pinNo" style="width:100%;padding:10px;border:0;background:none;color:#555">Guna password</button>
-    <button type="button" id="pinForgot" style="width:100%;padding:10px;border:0;background:none;color:#555">Lupa PIN</button>
+    <button type="button" id="pinOk" style="width:100%;padding:12px;border:0;border-radius:10px;background:#1E1B4B;color:#fff;font-weight:700">Sign in</button>
+    <button type="button" id="pinNo" style="width:100%;padding:10px;border:0;background:none;color:#555">Use password</button>
+    <button type="button" id="pinForgot" style="width:100%;padding:10px;border:0;background:none;color:#555">Forgot PIN</button>
 </div>
 <script>
 // peranti dikenali: biometrik dahulu (jika aktif), PIN sebagai sandaran
@@ -694,25 +694,25 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
         forgot = true;
         el("pinBox").hidden = true;
         el("username").value = dev.user;
-        showCustomPopup("Masukkan password dan tekan login untuk tetapkan PIN baru.");
+        showCustomPopup("Enter your password and log in to set a new PIN.");
     };
     el("pinOk").onclick = async () => {
         try {
             const ts = Math.floor(Date.now() / 1000);
             const out = await meDevice.post(API_URL, "quick", { deviceId: dev.id, ts, pin: el("pinInput").value, signature: await meDevice.sign(dev, `${ts}`) });
             out.success ? enter(out) : el("pinMsg").textContent = out.error;
-        } catch (e) { el("pinMsg").textContent = "Tidak berjaya. Cuba lagi."; }
+        } catch (e) { el("pinMsg").textContent = "Something went wrong. Try again."; }
     };
     const b = document.createElement("button");
     b.type = "button";
-    b.textContent = bio ? "Masuk dengan biometrik" : "Masuk dengan PIN";
+    b.textContent = bio ? "Sign in with biometrics" : "Sign in with PIN";
     b.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;z-index:999;padding:14px;border:0;border-radius:12px;background:#1E1B4B;color:#fff;font-weight:700";
     b.onclick = async () => {
         if (!bio) return askPin();
         const out = await meDevice.bioLogin(API_URL).catch(() => null);
         if (out?.success) return enter(out);
         if (dev) return askPin();
-        showCustomPopup(out?.error || "Biometrik tidak berjaya.");
+        showCustomPopup(out?.error || "Biometric failed.");
     };
     document.body.appendChild(b);
 });

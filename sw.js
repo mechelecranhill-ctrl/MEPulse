@@ -1,7 +1,7 @@
 // makluman push TrustME
 self.addEventListener("push", event => event.waitUntil(
     self.registration.showNotification("TrustME", {
-        body: "Ada permintaan kelulusan. Jika bukan anda, jangan lulus.",
+        body: "You have an approval request. If it was not you, do not approve.",
         tag: "trustme", renotify: true, requireInteraction: true
     })
 ));

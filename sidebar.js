@@ -76,8 +76,8 @@ class AppSidebar extends HTMLElement {
                     .trustme-box small{display:block;font-size:11px;opacity:.75;font-weight:400}
                 </style>
                 <div class="trustme-box">
-                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Sahkan kelulusan</small></span></a>
-                    <a href="profile.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span><b>Profil</b><small>Peranti dan biometrik</small></span></a>
+                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Confirm approvals</small></span></a>
+                    <a href="profile.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span><b>Profile</b><small>Devices and biometrics</small></span></a>
                 </div>
 
                 <a href="#" id="logoutBtn" class="menu-link">Logout</a>
