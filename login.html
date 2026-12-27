@@ -475,6 +475,15 @@ const ask = (message, input) => UI.dialog({ title: "TrustME", message, input, ca
 
 async function enrollDevice(r, user, dev){
     if (r.pending) return showCustomPopup(`Waiting for admin approval. Code: ${r.pending}`);
+    // iPhone/iPad: Home Screen app has its own storage, so install first or one device takes two slots
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (ios && !r.known && !navigator.standalone && !await UI.dialog({
+        title: "Add to Home Screen",
+        message: "Install M&E Connect before registering this device:\n1. Open the home page.\n2. Tap Share.\n3. Tap Add to Home Screen.\n4. Open the new icon and log in.",
+        cancelText: "Open home page", confirmText: "Continue here" })) {
+        window.location.href = "index.html";
+        return;
+    }
     const reset = forgot && r.known;
     const lost = !reset && r.devices > 0 && !await UI.dialog({ title: "New device", message: "Approve with your old device?", confirmText: "Ya", cancelText: "Old device lost" });
     const pin = await ask("Create a 6-digit PIN:", "password");
