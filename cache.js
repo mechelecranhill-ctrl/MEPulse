@@ -2,14 +2,13 @@ const CACHE_NAME = "me-connect-v1";
 
 const ASSETS = [
   "/",
-  "/department-sections.html",
+  "/sections.html",
 
   "/MaintHelm.png",
   "/CompHelm.png",
   "/AssetFinHelm.png",
   "/ProjectsHelm.png",
-  "/AdminHelm.png",
-  "/Maintbck.png",
+  "/AdminHelm.png"
 
   // "/sidebar.css",
   // "/sidebar.js",
