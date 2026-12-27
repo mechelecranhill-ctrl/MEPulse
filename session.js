@@ -126,14 +126,14 @@ function getUserState() {
 }
 
 function openSessionDialog(id, html) {
-    const box = document.createElement("dialog");
+    // panel dalam page, bukan dialog
+    const box = document.createElement("div");
     box.id = id;
-    box.className = "ui-dialog";
     box.innerHTML = html;
-    box.addEventListener("cancel", e => e.preventDefault());
-    box.addEventListener("close", () => { if (box.isConnected) box.showModal(); });
+    box.style.cssText = "position:fixed;left:16px;right:16px;bottom:16px;margin:auto;max-width:400px;z-index:2147483645;background:#1E1B4B;color:#fff;border-radius:18px;padding:20px;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35)";
+    // sesi tamat: tutup seluruh page supaya tak boleh terus guna
+    if (id === "sessionExpiredModal") box.style.cssText += ";top:16px;box-shadow:0 0 0 100vmax #0f0e2b;height:max-content";
     document.body.appendChild(box);
-    box.showModal();
     return box;
 }
 

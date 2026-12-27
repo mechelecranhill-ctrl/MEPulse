@@ -39,32 +39,45 @@
 
     let queue = Promise.resolve();
 
-    /* Resolves true for the main button, false for cancel or Esc. Dialogs are shown one at a time. */
-    function dialog({ title = 'Notice', message = '', confirmText = 'OK', cancelText = null, danger = false, type } = {}) {
+    /* Kad dalam page (bukan dialog): tiada overlay. Satu pada satu masa. */
+    function dialog({ title = '', message = '', confirmText = 'OK', cancelText = null, danger = false, type, input } = {}) {
+        if (!cancelText && !input) {
+            toast([title, message].filter(t => t && t !== 'Notice').join(': '), type || 'info');
+            return Promise.resolve(true);
+        }
         const open = () => new Promise(resolve => {
-            const box = el('dialog', 'ui-dialog');
-            const actions = el('div', 'ui-dialog__actions');
-            const finish = value => { box.close(); box.remove(); resolve(value); };
-            const button = (label, cls, value) => {
-                const b = el('button', cls, label);
+            const card = el('div');
+            card.setAttribute('role', 'group');
+            card.style.cssText = 'position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));margin:auto;max-width:400px;z-index:2147483646;background:#1E1B4B;color:#fff;border-radius:18px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.35);font:14px/1.5 system-ui';
+            const text = el('div', '', String(message));
+            text.style.cssText = 'white-space:pre-line;margin-bottom:12px;font-weight:600';
+            card.appendChild(text);
+            let field;
+            if (input) {
+                field = el('input');
+                field.type = input;
+                field.inputMode = input === 'text' ? 'text' : 'numeric';
+                field.autocomplete = 'off';
+                field.setAttribute('aria-label', String(message));
+                field.style.cssText = 'width:100%;box-sizing:border-box;padding:12px;margin-bottom:12px;border:0;border-radius:10px;font-size:18px;text-align:center;background:#fff;color:#17163a';
+                card.appendChild(field);
+            }
+            const row = el('div');
+            row.style.cssText = 'display:flex;gap:8px';
+            const finish = ok => { card.remove(); resolve(input ? (ok ? field.value : null) : ok); };
+            const button = (label, colour, ink, ok) => {
+                const b = el('button', '', label);
                 b.type = 'button';
-                b.onclick = () => finish(value);
-                actions.appendChild(b);
-                return b;
+                b.style.cssText = `flex:1;padding:12px;border:0;border-radius:10px;font-weight:700;cursor:pointer;background:${colour};color:${ink}`;
+                b.onclick = () => finish(ok);
+                row.appendChild(b);
             };
-            const cancel = cancelText ? button(cancelText, 'ui-btn ui-btn--secondary', false) : null;
-            const ok = button(confirmText, danger ? 'ui-btn ui-btn--danger' : 'ui-btn', true);
-            const kind = type || (danger ? 'error' : cancelText ? 'confirm' : 'info');
-            const names = { success: 'fa-circle-check', error: 'fa-circle-xmark', warning: 'fa-triangle-exclamation', warn: 'fa-triangle-exclamation', confirm: 'fa-circle-question' };
-            const icon = el('div', `ui-dialog__icon ui-dialog__icon--${kind}`);
-            icon.appendChild(el('i', `fa-solid ${names[kind] || 'fa-circle-info'}`));
-            box.append(icon, el('h2', '', title), el('p', '', String(message)), actions);
-            box.setAttribute('aria-label', title);
-            box.addEventListener('cancel', e => { e.preventDefault(); finish(false); });
-            document.body.appendChild(box);
-            box.showModal();
-            /* Destructive actions start on Cancel so Enter cannot delete by accident. */
-            (danger && cancel ? cancel : ok).focus();
+            button(cancelText || 'Batal', 'rgba(255,255,255,.14)', '#fff', false);
+            button(confirmText, danger ? '#dc2626' : '#F5B301', danger ? '#fff' : '#17163a', true);
+            if (field) field.onkeydown = e => { if (e.key === 'Enter') finish(true); };
+            card.appendChild(row);
+            document.body.appendChild(card);
+            if (field) field.focus();
         });
         const result = queue.then(open);
         queue = result.catch(() => {});
