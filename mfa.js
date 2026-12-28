@@ -104,10 +104,6 @@
                 const user = localStorage.getItem("me_user") || (await window.meDevice.all())[0]?.user;
                 const dev = user && await load(user);
                 const list = dev && await post(API, "pending", await proof(dev));
-                if (Array.isArray(list) && localStorage.getItem("me_token") && window.TrustMEUI && !window.meOnboarded && !location.pathname.endsWith("trustme.html")) {
-                    window.meOnboarded = true;
-                    await TrustMEUI.onboard(API);
-                }
                 const r = Array.isArray(list) && Date.now() - (window.meAskedAt || 0) > 70000 && list.find(x => !window.meSeen?.has(x.id));
                 if (r && window.TrustMEUI) {
                     (window.meSeen ||= new Set()).add(r.id);

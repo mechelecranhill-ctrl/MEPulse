@@ -362,7 +362,7 @@ form {
 }
 </style>
 <link rel="stylesheet" href="brand.css">
-<script src="mfa.js?v=p5"></script>
+<script src="mfa.js?v=p6"></script>
 <script src="toast.js"></script>
 </head>
 
@@ -569,6 +569,7 @@ async function login(){
         const waiting = await meDevice.load("pending:" + employeeId);
         const current = await meDevice.load(employeeId);
         let dev = waiting || current;
+        let totp;
         const send = async () => fetch(`${API_URL}/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -576,12 +577,22 @@ async function login(){
                 employee_id: employeeId,
                 password: pass,
                 forgot,
+                totp,
                 ...await meDevice.proof(dev)
             })
         });
 
         let res = await send();
         let result = await res.json();
+        if (result.need === "totp") {
+            totp = await UI.dialog({ title: "Admin verification", message: result.error, input: "text", cancelText: "Cancel", confirmText: "Verify" });
+            if (totp) { res = await send(); result = await res.json(); }
+        }
+        if (result.mustChange) {
+            await UI.dialog({ title: "Change your password", message: result.error, confirmText: "Continue" });
+            location.href = "reset-password.html";
+            return;
+        }
         if (waiting && current && result.need === "device" && !result.known && !result.pending) {
             dev = current;
             res = await send();

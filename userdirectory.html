@@ -1310,9 +1310,16 @@ function editStaff(id) {
 }
 
 function closeModal() { 
+    closeTempPassword();
     document.getElementById("staffModal").style.display = "none"; 
 }
 
+
+// admin sahaja: password sementara, staf wajib tukar semasa login
+if (localStorage.getItem("role") === "admin") {
+    document.getElementById("fEmail")?.insertAdjacentHTML("afterend", '<input id="fTempPw" type="password" autocomplete="new-password" placeholder="Temporary password (optional)">');
+}
+function closeTempPassword() { const el = document.getElementById("fTempPw"); if (el) el.value = ""; }
 
 async function saveStaff() {
     let fName = document.getElementById("fName");
@@ -1344,6 +1351,10 @@ async function saveStaff() {
         showAlert("Incomplete Information", "Name and Position are required fields."); 
         return; 
     }
+
+    const temp = document.getElementById("fTempPw")?.value.trim();
+    if (temp && temp.length < 8) { showAlert("Password too short", "Use at least 8 characters."); return; }
+    if (temp && editingStaff) body.password = temp;
 
     let res;
     let treatAsNew = !editingStaff;
