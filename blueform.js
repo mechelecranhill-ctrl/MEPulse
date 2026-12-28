@@ -58,6 +58,17 @@ async function patchWorkOrder(url, options) {
 }
 
 async function stageGroupDecision(workId, contractId, district, sequenceNo, nextStatus, reason, stampStage, approvalDate = null) {
+    const res = await fetch(`${API_URL}/workorders/decision`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ workId, status: nextStatus, reason: reason || null, date: approvalDate })
+    });
+    if (res.status !== 404) {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        return data;
+    }
+    // Worker lama (rollback): guna cara lama di bawah
 
     if (!sequenceNo) {
         const payload = {

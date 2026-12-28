@@ -138,7 +138,7 @@
             let closed = false;
             const done = txn => {
                 closed = true; pending = null; box.remove();
-                if (txn) cache[ask.scope] = { txn, until: Date.now() + 110000 };
+                if (txn && !ask.scope.startsWith("D:")) cache[ask.scope] = { txn, until: Date.now() + 110000 };
                 resolve(txn);
             };
             const guard = fn => async () => { try { await fn(); } catch (e) { say("Something went wrong. Try again."); } };
