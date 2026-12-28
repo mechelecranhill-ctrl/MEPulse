@@ -52,8 +52,10 @@
     }
     const proof = async dev => {
         if (!dev) return {};
+        // nonce dari server; Worker lama tiada endpoint ini, jadi guna jam peranti
+        const { nonce } = await post("https://me-connect-api.mech-elec-ranhill.workers.dev", "challenge", {}).catch(() => ({}));
         const ts = Math.floor(Date.now() / 1000);
-        return { deviceId: dev.id, ts, signature: await sign(dev, `${ts}`) };
+        return { deviceId: dev.id, ...(nonce ? { nonce } : { ts }), signature: await sign(dev, nonce || `${ts}`) };
     };
     const bioLogin = async api => {
         const bio = await bioAssert(api);
@@ -144,8 +146,7 @@
             q("ok").onclick = guard(async () => {
                 const dev = await load(localStorage.getItem("me_user"));
                 if (!dev) return say("TrustME is not active on this device.");
-                const ts = Math.floor(Date.now() / 1000);
-                const out = await post(api, "authorize", { deviceId: dev.id, tx: ask.tx, ts, pin: q("pin").value, signature: await sign(dev, `${ts}`) });
+                const out = await post(api, "authorize", { tx: ask.tx, pin: q("pin").value, ...await proof(dev) });
                 out.txn ? done(out.txn) : say(out.error);
             });
             load("bio").then(bio => { q("bio").hidden = bio?.user !== localStorage.getItem("me_user"); });
@@ -153,8 +154,7 @@
                 const dev = await load(localStorage.getItem("me_user"));
                 if (!dev) return say("TrustME is not active on this device.");
                 const bio = await bioAssert(api);
-                const ts = Math.floor(Date.now() / 1000);
-                const out = await post(api, "authorize", { deviceId: dev.id, tx: ask.tx, ts, bio, signature: await sign(dev, `${ts}`) });
+                const out = await post(api, "authorize", { tx: ask.tx, bio, ...await proof(dev) });
                 out.txn ? done(out.txn) : say(out.error);
             });
             q("phone").onclick = guard(async () => {
