@@ -434,7 +434,7 @@ class AppSidebar extends HTMLElement {
     }
 
     logout() {
-        localStorage.clear();
+        { const last = localStorage.getItem("me_user"); localStorage.clear(); if (last) localStorage.setItem("me_user", last); }
         sessionStorage.clear();
         window.location.href = "login.html";
     }

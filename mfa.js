@@ -35,12 +35,19 @@
         } });
         const out = await post(api, "bio-register", { pin, ...await proof(dev), id: enc(cred.rawId),
             publicKey: enc(cred.response.getPublicKey()), alg: cred.response.getPublicKeyAlgorithm() });
-        if (out.success) await wait((await store("readwrite")).put({ id: enc(cred.rawId), user }, "bio"));
+        if (out.success) await wait((await store("readwrite")).put({ id: enc(cred.rawId), user }, "bio:" + user));
         return out;
     }
 
-    async function bioAssert(api) {
-        const bio = await load("bio");
+    // satu rekod biometrik bagi setiap staf; "bio" ialah rekod lama
+    async function bioRecord(user = localStorage.getItem("me_user")) {
+        if (!user) return null;
+        const own = await load("bio:" + user) || await load("bio");
+        return own?.user === user ? own : null;
+    }
+    async function bioAssert(api, user) {
+        const bio = await bioRecord(user);
+        if (!bio) throw new Error("No biometrics for this user");
         const c = await post(api, "bio-challenge", {});
         const cred = await navigator.credentials.get({ publicKey: {
             challenge: dec(c.challenge), userVerification: "required",
@@ -57,9 +64,9 @@
         const ts = Math.floor(Date.now() / 1000);
         return { deviceId: dev.id, ...(nonce ? { nonce } : { ts }), signature: await sign(dev, nonce || `${ts}`) };
     };
-    const bioLogin = async api => {
-        const bio = await bioAssert(api);
-        return post(api, "bio-login", { ...bio, ...await proof(await load((await load("bio")).user)) });
+    const bioLogin = async (api, user) => {
+        const bio = await bioAssert(api, user);
+        return post(api, "bio-login", { ...bio, ...await proof(await load(user)) });
     };
     async function enroll(api, user, body) {
         await navigator.storage?.persist?.();
@@ -84,7 +91,7 @@
         return r.slots[Number(n) - 1]?.id || null;
     }
 
-    window.meDevice = { promote, pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
+    window.meDevice = { bioRecord, promote, pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
@@ -149,7 +156,7 @@
                 const out = await post(api, "authorize", { tx: ask.tx, pin: q("pin").value, ...await proof(dev) });
                 out.txn ? done(out.txn) : say(out.error);
             });
-            load("bio").then(bio => { q("bio").hidden = bio?.user !== localStorage.getItem("me_user"); });
+            bioRecord().then(rec => { q("bio").hidden = !rec; });
             q("bio").onclick = guard(async () => {
                 const dev = await load(localStorage.getItem("me_user"));
                 if (!dev) return say("TrustME is not active on this device.");

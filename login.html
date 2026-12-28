@@ -362,7 +362,7 @@ form {
 }
 </style>
 <link rel="stylesheet" href="brand.css">
-<script src="mfa.js?v=p3"></script>
+<script src="mfa.js?v=p5"></script>
 <script src="toast.js"></script>
 </head>
 
@@ -453,6 +453,7 @@ function getActiveInputs() {
 function saveSession(result){
         const staffData = result.staff;
 
+        localStorage.removeItem("sessionExpired");
         localStorage.setItem("loggedIn","true");
         localStorage.setItem("staff_id",staffData.id);
         localStorage.setItem("userId",staffData.employee_id);
@@ -776,8 +777,10 @@ function goBack(){
 </div>
 <script>
 // known device: full-screen PIN with its own keypad (no system keyboard)
-Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
-    const dev = list.find(x => x.user === localStorage.getItem("me_user")) || list[0];
+meDevice.all().then(async list => {
+    // peranti dikongsi: jangan teka pengguna
+    const dev = list.find(x => x.user === localStorage.getItem("me_user")) || (list.length === 1 ? list[0] : null);
+    const bio = dev && await meDevice.bioRecord(dev.user);
     if (!dev && !bio) return;
     const el = id => document.getElementById(id);
     const enter = out => { saveSession(out); el("pinDone").hidden = false; el("pinScreen").hidden = false; setTimeout(() => window.location.href = getRedirectTarget(), 700); };
@@ -808,7 +811,7 @@ Promise.all([meDevice.all(), meDevice.load("bio")]).then(([list, bio]) => {
     };
     const biometric = async () => {
         if (!bio) return el("pinMsg").textContent = "Enable biometrics in Profile first.";
-        const out = await meDevice.bioLogin(API_URL).catch(() => null);
+        const out = await meDevice.bioLogin(API_URL, dev.user).catch(() => null);
         if (out?.success) return enter(out);
         dev ? el("pinMsg").textContent = out?.error || "Biometric failed." : showCustomPopup(out?.error || "Biometric failed.");
     };

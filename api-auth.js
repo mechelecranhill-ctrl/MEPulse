@@ -63,7 +63,7 @@
         }
 
         if (isApi && response.status === 401 && path !== "/login") {
-            localStorage.clear();
+            { const last = localStorage.getItem("me_user"); localStorage.clear(); if (last) localStorage.setItem("me_user", last); }
             window.location.href = "login.html";
         }
 

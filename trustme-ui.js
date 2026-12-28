@@ -191,10 +191,10 @@
         let run = 0;
         async function start() {
             const mine = ++run;
-            let tac = "", error = "";
+            let tac = "", error = "", sent = null;
             for (;;) {
                 if ((needTac || lost) && !tac) {
-                    const sent = await sendTac();
+                    if (!sent?.sent || /expired/i.test(error)) sent = await sendTac();
                     tac = await askTac(sent.sent ? error : sent.error);
                     if (mine !== run) return;
                 }
