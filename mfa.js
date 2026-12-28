@@ -13,14 +13,6 @@
     const post = async (api, path, body) => (await fetch(api + "/mfa/" + path, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
 
-    async function register(api, user, pin, tac) {
-        await navigator.storage?.persist?.(); // minta browser jangan buang kunci secara automatik
-        const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
-        const out = await post(api, "register", { pin, tac, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
-        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user }, user));
-        return out;
-    }
-
     const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 
     async function bioRegister(api, user, pin) {
@@ -91,7 +83,7 @@
         return r.slots[Number(n) - 1]?.id || null;
     }
 
-    window.meDevice = { bioRecord, promote, pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
+    window.meDevice = { bioRecord, promote, pickSlot, proof, enroll, load, sign, post, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {

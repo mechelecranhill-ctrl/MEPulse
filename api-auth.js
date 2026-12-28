@@ -85,3 +85,37 @@ addEventListener("load", () => ["ui.js", "mfa.js", "trustme-ui.js"].forEach(src 
     sc.src = src;
     document.head.appendChild(sc);
 }));
+
+// PDF peribadi: tukar pautan uploader kepada pautan sementara sebelum dibuka
+(function () {
+    const UPLOADER = "https://uploader.mech-elec-ranhill.workers.dev";
+    const isFile = u => String(u || "").startsWith(UPLOADER + "/me-connect-dev/");
+    const openWindow = window.open.bind(window);
+
+    window.meSignedUrl = async function (url) {
+        if (!isFile(url)) return url;
+        const res = await fetch(UPLOADER + "/sign", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (localStorage.getItem("me_token") || "") },
+            body: JSON.stringify({ url: String(url).split("?")[0] })
+        }).catch(() => null);
+        return (res && res.ok && (await res.json()).url) || url;
+    };
+
+    // buka tab dahulu (elak popup blocker), kemudian isi alamat
+    window.open = function (url, ...rest) {
+        if (!isFile(url)) return openWindow(url, ...rest);
+        const tab = openWindow("about:blank", "_blank");
+        if (tab) tab.opener = null;
+        window.meSignedUrl(url).then(signed => tab ? tab.location.replace(signed) : location.assign(signed));
+        return tab;
+    };
+
+    document.addEventListener("click", e => {
+        const a = e.target.closest?.("a[href]");
+        if (!a || !isFile(a.href)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.open(a.href);
+    }, true);
+})();
