@@ -1494,6 +1494,14 @@
         const penalty = parseFloat(document.getElementById('i_penalty').dataset.rawValue || 0);
 
         const payload = { contract_id: cId, interim_no: iNo, date_received: iDate, salvage_value: salvage, performance_guarantee_sum: pg, tax: taxAmount, penalty: penalty, claim_breakdown: breakdown, claim_amount: total, net_amount: total - salvage - pg + taxAmount - penalty };
+        // semak dahulu supaya interim tidak disimpan jika ada WO belum APPROVED
+        if (attachedWorkOrders.length) {
+            const inList = attachedWorkOrders.map(id => encodeURIComponent(id)).join(',');
+            const check = await fetch(`${API_URL}/rest/v1/work_orders?contract_id=eq.${cId}&work_id=in.(${inList})&select=work_id,status`, { headers });
+            const rows = check.ok ? await check.json() : [];
+            const bad = rows.filter(w => !['APPROVED', 'INDENT APPROVED', 'CLAIMED'].includes(w.status));
+            if (!check.ok || bad.length) return showPopup(check.ok ? `Belum APPROVED: ${bad.map(w => w.work_id).join(', ')}` : 'Tidak dapat semak status work order.', 'error');
+        }
         let res = currentInterimId ? await fetch(`${API_URL}/rest/v1/interims?id=eq.${currentInterimId}`, { method:'PATCH', headers, body: JSON.stringify(payload) }) : await fetch(`${API_URL}/rest/v1/interims`, { method:'POST', headers, body: JSON.stringify(payload) });
 
         if(res.ok){

@@ -49,12 +49,15 @@
         return { id: bio.id, ctoken: c.ctoken, clientDataJSON: enc(r.clientDataJSON),
             authenticatorData: enc(r.authenticatorData), signature: enc(r.signature) };
     }
-    const proof = async dev => {
+    // nonce dari server; suffix mengikat tandatangan pada satu tindakan
+    let held = { at: 0 };
+    const proof = async (dev, suffix = "", reuse = false) => {
         if (!dev) return {};
-        // nonce dari server; Worker lama tiada endpoint ini, jadi guna jam peranti
-        const { nonce } = await post("https://me-connect-api.mech-elec-ranhill.workers.dev", "challenge", {}).catch(() => ({}));
-        const ts = Math.floor(Date.now() / 1000);
-        return { deviceId: dev.id, ...(nonce ? { nonce } : { ts }), signature: await sign(dev, nonce || `${ts}`) };
+        if (!reuse || Date.now() - held.at > 90000) {
+            const { nonce } = await post("https://me-connect-api.mech-elec-ranhill.workers.dev", "challenge", {});
+            held = { nonce, at: Date.now() };
+        }
+        return { deviceId: dev.id, nonce: held.nonce, signature: await sign(dev, held.nonce + suffix) };
     };
     const bioLogin = async (api, user) => {
         const bio = await bioAssert(api, user);
@@ -95,7 +98,7 @@
             try {
                 const user = localStorage.getItem("me_user") || (await window.meDevice.all())[0]?.user;
                 const dev = user && await load(user);
-                const list = dev && await post(API, "pending", await proof(dev));
+                const list = dev && await post(API, "pending", await proof(dev, ":pending", true));
                 const r = Array.isArray(list) && Date.now() - (window.meAskedAt || 0) > 70000 && list.find(x => !window.meSeen?.has(x.id));
                 if (r && window.TrustMEUI) {
                     (window.meSeen ||= new Set()).add(r.id);
@@ -105,12 +108,9 @@
         }, 5000);
     }
 
-    // popup sahkan transaksi; pulangkan token 5 minit, atau null jika batal
-    const cache = {};
+    // popup sahkan transaksi; pulangkan token sekali guna, atau null jika batal
     let pending;
     window.meTxn = (api, ask) => {
-        const hit = cache[ask.scope];
-        if (hit && hit.until > Date.now()) return Promise.resolve(hit.txn);
         if (pending) return pending.then(() => window.meTxn(api, ask));
         return (pending = new Promise(resolve => {
             const box = document.createElement("div");
@@ -133,7 +133,6 @@
             let closed = false;
             const done = txn => {
                 closed = true; pending = null; box.remove();
-                if (txn && !ask.scope.startsWith("D:")) cache[ask.scope] = { txn, until: Date.now() + 110000 };
                 resolve(txn);
             };
             const guard = fn => async () => { try { await fn(); } catch (e) { say("Something went wrong. Try again."); } };

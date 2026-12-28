@@ -27,19 +27,18 @@ let busy = false;
 document.getElementById('notify').onclick = async () => {
     try {
         const dev = (await meDevice.all())[0];
-        if (!dev) return alert('Set up TrustME first.');
-        if (!('PushManager' in window)) return alert('This browser does not support push. iPhone: add this page to the Home Screen.');
-        if (await Notification.requestPermission() !== 'granted') return alert('Notifications are blocked.');
+        if (!dev) return void (msg.textContent = 'Set up TrustME first.');
+        if (!('PushManager' in window)) return void (msg.textContent = 'This browser does not support push. iPhone: add this page to the Home Screen.');
+        if (await Notification.requestPermission() !== 'granted') return void (msg.textContent = 'Notifications are blocked.');
         const { key } = await meDevice.post(API, 'push-key', {});
-        if (!key) return alert('Push is not configured on the server.');
+        if (!key) return void (msg.textContent = 'Push is not configured on the server.');
         await navigator.serviceWorker.register('sw.js');
         const reg = await navigator.serviceWorker.ready;
         const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), ch => ch.charCodeAt(0));
         const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
-        const ts = Math.floor(Date.now() / 1000);
-        const out = await meDevice.post(API, 'subscribe', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`), endpoint: sub.endpoint });
-        alert(out.success ? 'Notifications enabled.' : out.error);
-    } catch (e) { alert('Something went wrong. Try again.'); }
+                const out = await meDevice.post(API, 'subscribe', { ...await meDevice.proof(dev), endpoint: sub.endpoint });
+        msg.textContent = out.success ? 'Notifications enabled.' : out.error;
+    } catch (e) { msg.textContent = 'Something went wrong. Try again.'; }
 };
 
 async function approve(dev, r) {
@@ -52,8 +51,7 @@ async function check() {
     if (busy || document.hidden) return;
     const found = [];
     for (const dev of await meDevice.all()) {
-        const ts = Math.floor(Date.now() / 1000);
-        const out = await meDevice.post(API, 'pending', { deviceId: dev.id, ts, signature: await meDevice.sign(dev, `${ts}`) });
+        const out = await meDevice.post(API, 'pending', { ...await meDevice.proof(dev, ':pending', true) });
         if (Array.isArray(out)) out.forEach(r => found.push({ dev, r }));
     }
     msg.textContent = found.length ? 'You have an approval request. If it was not you, do not approve.' : 'No requests.';

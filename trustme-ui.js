@@ -213,7 +213,7 @@
                 if (!out.error) return finish({ view: done(), out });
                 error = out.error;
                 if (/TAC/.test(error)) tac = "";
-                if (otpOnly && !needTac) { say(q("#pinMessage"), error); alert(error); f.remove(); return onClose(); }
+                if (otpOnly && !needTac) { say(q("#pinMessage"), error); if (window.UI) await UI.dialog({ title: "TrustME", message: error, confirmText: "OK" }); f.remove(); return onClose(); }
             }
         }
         function done() {
@@ -280,8 +280,7 @@
         return new Promise(finish => {
             const info = JSON.parse(r.agent), ref = r.id.slice(0, 8).toUpperCase(), view = shell(), end = () => { view.close(); finish(); };
             const post = async (action, id, extra) => {
-                const ts = Math.floor(Date.now() / 1000);
-                return meDevice.post(api, action, { deviceId: dev.id, ts, id: r.id, ...extra, signature: await meDevice.sign(dev, `${ts}:${r.id}:${id}`) });
+                return meDevice.post(api, action, { id: r.id, ...extra, ...await meDevice.proof(dev, `:${r.id}:${id}`) });
             };
             view.root.className = "ap";
             let over = false;
