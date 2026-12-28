@@ -362,7 +362,7 @@ form {
 }
 </style>
 <link rel="stylesheet" href="brand.css">
-<script src="mfa.js"></script>
+<script src="mfa.js?v=p1"></script>
 <script src="toast.js"></script>
 </head>
 
@@ -473,6 +473,44 @@ let forgot = false;
 
 const ask = (message, input) => UI.dialog({ title: "TrustME", message, input, cancelText: "Batal", confirmText: "Seterusnya" });
 
+async function peerEnroll(r, user){
+    const view = TrustMEUI.screen();
+    const call = body => meDevice.post(API_URL, "enroll", { ticket: r.ticket, ...body });
+    const show = (title, text, button, fn, extra = []) => {
+        TrustMEUI.result(view, "", title, text, button, fn);
+        for (const [label, run] of extra) {
+            const b = document.createElement("button");
+            b.textContent = label; b.className = "ghost"; b.onclick = run;
+            view.q(".foot").append(b);
+        }
+    };
+    const lost = () => { view.close(); enrollDevice({ ...r, peerNoPasscode: false, devices: 0 }, user, null); };
+    const retry = () => { view.close(); peerEnroll(r, user); };
+    const out = await meDevice.enroll(API_URL, user, { step: "submit", ticket: r.ticket });
+    if (!out.id) return show("Cannot continue", out.error, "Back", () => location.reload());
+    let moved = false;
+    const toAdmin = async () => {
+        const sent = await call({ step: "tac" });
+        if (!sent.sent) return showCustomPopup(sent.error);
+        const tac = await UI.dialog({ title: "Send to admin", message: "Enter the 6-digit code from your company email.", input: "text", cancelText: "Cancel", confirmText: "Send" });
+        if (!tac) return;
+        const res = await call({ step: "to-admin", id: out.id, tac });
+        if (!res.code) return showCustomPopup(res.error);
+        moved = true;
+        show("Waiting for admin", `Give the admin this code: ${res.code}. Log in again after approval.`, "Done", () => location.reload());
+    };
+    const others = [["Send to admin instead", toAdmin], ["My old device is lost", () => { moved = true; lost(); }]];
+    show(`Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload(), others);
+    for (let i = 0; i < 30 && view.root.isConnected && !moved; i++) {
+        await new Promise(ok => setTimeout(ok, 2000));
+        const s = await call({ step: "status", id: out.id });
+        if (moved) return;
+        if (s.success) { await meDevice.promote(user); return enter(s); }
+        if (s.error) break;
+    }
+    if (!moved && view.root.isConnected) show("Not approved", "The request was rejected or timed out.", "Try again", retry, others);
+}
+
 async function enrollDevice(r, user, dev){
     if (r.pending) return showCustomPopup(`Waiting for admin approval. Code: ${r.pending}`);
     // iPhone/iPad: Home Screen app has its own storage, so install first or one device takes two slots
@@ -485,6 +523,7 @@ async function enrollDevice(r, user, dev){
         return;
     }
     const reset = forgot && r.known;
+    if (r.peerNoPasscode && !reset && r.devices > 0) return peerEnroll(r, user);
     const { view, out } = await TrustMEUI.activate({
         passcode: true,
         existing: !reset && r.devices > 0,
@@ -498,7 +537,7 @@ async function enrollDevice(r, user, dev){
                 : meDevice.enroll(API_URL, user, body);
         }
     });
-    const active = session => TrustMEUI.result(view, "ok", "Passcode is set", "This device is registered.", "Continue", () => enter(session));
+    const active = async session => { await meDevice.promote(user); TrustMEUI.result(view, "ok", "Passcode is set", "This device is registered.", "Continue", () => enter(session)); };
     if (out.success) return active(out);
     if (out.code) return TrustMEUI.result(view, "", "Waiting for admin", `Give the admin this code: ${out.code}. Log in again after approval.`);
     TrustMEUI.result(view, "", `Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload());
@@ -526,8 +565,10 @@ async function login(){
     }
 
     try{
-        const dev = await meDevice.load(employeeId);
-        const res = await fetch(`${API_URL}/login`, {
+        const waiting = await meDevice.load("pending:" + employeeId);
+        const current = await meDevice.load(employeeId);
+        let dev = waiting || current;
+        const send = async () => fetch(`${API_URL}/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -538,7 +579,14 @@ async function login(){
             })
         });
 
+        let res = await send();
         let result = await res.json();
+        if (waiting && current && result.need === "device" && !result.known && !result.pending) {
+            dev = current;
+            res = await send();
+            result = await res.json();
+        }
+        if (waiting && dev === waiting && (result.success || result.known)) await meDevice.promote(employeeId);
 
         if(result.need === "device"){
             await enrollDevice(result, employeeId, dev);

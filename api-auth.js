@@ -49,6 +49,19 @@
             }
         }
 
+        // Worker minta password / passcode semula sebelum ubah maklumat keselamatan
+        if (isApi && response.status === 403 && window.UI) {
+            const body = await response.clone().json().catch(() => ({}));
+            if (body.need === "password" || body.need === "passcode") {
+                const value = await window.UI.dialog({ title: "Confirm it is you", message: body.error, input: "password", cancelText: "Cancel", confirmText: "Confirm" });
+                if (value) {
+                    init.headers = new Headers(init.headers);
+                    init.headers.set("X-Confirm", encodeURIComponent(value));
+                    response = await originalFetch(input, init);
+                }
+            }
+        }
+
         if (isApi && response.status === 401 && path !== "/login") {
             localStorage.clear();
             window.location.href = "login.html";

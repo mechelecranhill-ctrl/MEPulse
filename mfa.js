@@ -63,8 +63,15 @@
         await navigator.storage?.persist?.();
         const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, false, ["sign", "verify"]);
         const out = await post(api, "enroll", { ...body, publicKey: enc(await crypto.subtle.exportKey("spki", pair.publicKey)) });
-        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user }, user));
+        // simpan berasingan sehingga aktif, supaya kunci lama tidak ditimpa
+        if (out.id) await wait((await store("readwrite")).put({ id: out.id, key: pair.privateKey, user, pending: true }, "pending:" + user));
         return out;
+    }
+    async function promote(user) {
+        const next = await load("pending:" + user);
+        if (!next) return;
+        await wait((await store("readwrite")).put({ id: next.id, key: next.key, user }, user));
+        await wait((await store("readwrite")).delete("pending:" + user));
     }
 
     // slot penuh: tanya peranti mana nak diganti. null = batal
@@ -75,7 +82,7 @@
         return r.slots[Number(n) - 1]?.id || null;
     }
 
-    window.meDevice = { pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key) };
+    window.meDevice = { promote, pickSlot, proof, enroll, load, sign, post, register, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
