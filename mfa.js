@@ -89,13 +89,13 @@
         const API = "https://me-connect-api.mech-elec-ranhill.workers.dev";
         let busy = false;
         window.mePolling = setInterval(async () => {
-            const user = localStorage.getItem("me_user");
-            if (busy || document.hidden || !window.UI || !localStorage.getItem("me_token") || !user) return;
+            if (busy || document.hidden || !window.UI) return;
             busy = true;
             try {
-                const dev = await load(user);
+                const user = localStorage.getItem("me_user") || (await window.meDevice.all())[0]?.user;
+                const dev = user && await load(user);
                 const list = dev && await post(API, "pending", await proof(dev));
-                if (Array.isArray(list) && window.TrustMEUI && !window.meOnboarded && !location.pathname.endsWith("trustme.html")) {
+                if (Array.isArray(list) && localStorage.getItem("me_token") && window.TrustMEUI && !window.meOnboarded && !location.pathname.endsWith("trustme.html")) {
                     window.meOnboarded = true;
                     await TrustMEUI.onboard(API);
                 }
