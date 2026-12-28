@@ -23,18 +23,27 @@ const home = () => location.href = 'sections.html';
 async function start() {
     if (!localStorage.getItem('me_token')) return location.href = 'login.html';
     const dev = await meDevice.load(user);
-    if (dev && Array.isArray(await meDevice.post(API, 'pending', await meDevice.proof(dev)))) return active();
+    const mine = await meDevice.post(API, 'mine', {});
+    const row = dev && mine.devices?.find(x => x.id === dev.id && x.status === 'active');
+    if (row?.trustme) return active();
+    if (!row) {
+        const view = TrustMEUI.screen();
+        view.x.onclick = home;
+        return view.show('<h2>Set up your passcode first</h2><p>Log out and log in again on this device.</p>', [['Back', home]]);
+    }
     sessionStorage.removeItem('tm_later');
-        const { view, out } = await TrustMEUI.activate({
+    const { view } = await TrustMEUI.activate({
+        otpOnly: true,
         needTac: !isAdmin,
         onClose: home,
         before: () => TrustMEUI.onboard(API),
         sendTac: () => meDevice.post(API, 'tac', {}),
-        submit: (pin, tac) => meDevice.register(API, user, pin, tac)
+        submit: async (pin, tac) => meDevice.post(API, 'activate', { tac, ...await meDevice.proof(dev) })
     });
-    TrustMEUI.result(view, '', 'Waiting for admin', `Give the admin this code: ${out.code}. Reopen this page after approval.`, 'Done', home);
+    TrustMEUI.result(view, 'ok', 'TrustME is active', '', 'Done', active);
 }
 function active() {
+    document.querySelectorAll('iframe').forEach(f => f.remove());
     const view = TrustMEUI.screen();
     view.x.onclick = home;
     const change = async () => { sessionStorage.removeItem('tm_later'); view.close(); await TrustMEUI.onboard(API, true); active(); };

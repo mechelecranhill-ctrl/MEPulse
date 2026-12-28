@@ -486,6 +486,8 @@ async function enrollDevice(r, user, dev){
     }
     const reset = forgot && r.known;
     const { view, out } = await TrustMEUI.activate({
+        passcode: true,
+        existing: !reset && r.devices > 0,
         needTac: reset || !r.devices,
         canLose: !reset && r.devices > 0,
         sendTac: () => meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "tac" }),
@@ -496,7 +498,7 @@ async function enrollDevice(r, user, dev){
                 : meDevice.enroll(API_URL, user, body);
         }
     });
-    const active = session => TrustMEUI.result(view, "ok", "TrustME is now active!", "This device is registered.", "Continue", () => enter(session));
+    const active = session => TrustMEUI.result(view, "ok", "Passcode is set", "This device is registered.", "Continue", () => enter(session));
     if (out.success) return active(out);
     if (out.code) return TrustMEUI.result(view, "", "Waiting for admin", `Give the admin this code: ${out.code}. Log in again after approval.`);
     TrustMEUI.result(view, "", `Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload());

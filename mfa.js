@@ -23,7 +23,9 @@
 
     const dec = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 
-    async function bioRegister(api, user, password) {
+    async function bioRegister(api, user, pin) {
+        const dev = await load(user);
+        if (!dev) return { error: "Device not registered. Log in again." };
         await navigator.storage?.persist?.();
         const cred = await navigator.credentials.create({ publicKey: {
             challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: "M&E Connect" },
@@ -31,7 +33,7 @@
             pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
             authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" }
         } });
-        const out = await post(api, "bio-register", { password, id: enc(cred.rawId),
+        const out = await post(api, "bio-register", { pin, ...await proof(dev), id: enc(cred.rawId),
             publicKey: enc(cred.response.getPublicKey()), alg: cred.response.getPublicKeyAlgorithm() });
         if (out.success) await wait((await store("readwrite")).put({ id: enc(cred.rawId), user }, "bio"));
         return out;

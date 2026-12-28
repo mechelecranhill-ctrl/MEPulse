@@ -93,7 +93,7 @@
     const shake = e => { e.classList.remove("animate-shake"); void e.offsetWidth; e.classList.add("animate-shake"); };
     const say = (e, text) => { e.textContent = text; e.classList.toggle("opacity-0", !text); e.classList.toggle("opacity-100", !!text); };
     // steps: intro, TAC (if needed), create + confirm PIN, result
-    async function activate({ needTac, canLose, sendTac, submit, onClose = () => location.reload() }) {
+    async function activate({ existing, passcode, otpOnly, before, needTac, canLose, sendTac, submit, onClose = () => location.reload() }) {
         const { f, d, q } = await frame("tm-activate.html");
         const all = s => [...d.querySelectorAll(s)];
         const go = n => {
@@ -109,10 +109,15 @@
         info[0].textContent = device();
         info[1].textContent = /Edg/.test(ua) ? "Edge" : /Chrome|CriOS/.test(ua) ? "Chrome" : "Safari / browser";
         q("#step4 strong").textContent = device();
-        const lost = await new Promise(done => {
+        if (passcode) {
+            hide(q("#stepBadge")); hide(q("#progressBar").parentElement);
+            const brand = [...d.querySelectorAll("header *")].find(e => e.textContent.trim() === "TrustME");
+            if (brand) brand.textContent = "M&E Connect";
+        }
+        let lost = passcode ? false : await new Promise(done => {
             const start = q("#btnStartActivation");
             start.onclick = () => done(false);
-            if (canLose) {
+            if (canLose && !otpOnly) {
                 const b = d.createElement("button");
                 b.type = "button"; b.textContent = "My old device is lost";
                 b.className = "w-full mt-2 py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400";
@@ -120,6 +125,11 @@
                 start.after(b);
             }
         });
+        if (before) {
+            f.style.display = "none";
+            if (!await before()) { f.remove(); return onClose(); }
+            f.style.display = "block";
+        }
         const boxes = all("#otpContainer input"), resend = q("#resendOtpBtn"), otpError = q("#otpError");
         hide([...all("#step2 strong")].pop().parentElement); // kod demo
         const phone = all("#step2 p").find(p => p.textContent.includes("+60"));
@@ -169,34 +179,58 @@
             d.onkeydown = e => { if (/^(\d|Backspace)$/.test(e.key) && !q("#step3").classList.contains("hidden")) press(e.key); };
             draw();
         });
-        const tacOn = needTac || lost;
-        let tac = "", error = "";
-        for (;;) {
-            if (tacOn && !tac) {
-                const sent = await sendTac();
-                tac = await askTac(sent.sent ? error : sent.error);
-            }
-            const pin = await askPin("Create Security PIN", "Set a new 6-digit PIN to approve your TrustME transactions.", error);
-            if (await askPin("Confirm Security PIN", "Enter your 6-digit PIN again.", "") !== pin) { error = "PINs do not match. Try again."; continue; }
-            const out = await submit(pin, tac, lost);
-            if (!out.error) {
-                const view = { root: f, done(fn) {
-                    go(4);
-                    const now = new Date();
-                    q("#registeredTime").textContent = now.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
-                    hide(q("#activeAfterTime").parentElement);
-                    const cool = all("#step4 p").find(p => p.textContent.includes("Cooling-Off"));
-                    if (cool) hide(cool.parentElement.parentElement); // tiada tempoh menunggu
-                    hide(q("#btnRestart"));
-                    q("#btnFinish").onclick = fn;
-                } };
-                return { view, out };
-            }
-            error = out.error;
-            if (/TAC/.test(error)) tac = "";
+        if (passcode && canLose) {
+            const b = d.createElement("button");
+            b.type = "button"; b.textContent = "My old device is lost";
+            b.className = "w-full py-2 text-xs font-semibold text-indigo-600 dark:text-indigo-400";
+            b.onclick = () => { lost = true; b.remove(); start(); };
+            q("#step3").append(b);
         }
+        let finish;
+        const finished = new Promise(done => finish = done);
+        let run = 0;
+        async function start() {
+            const mine = ++run;
+            let tac = "", error = "";
+            for (;;) {
+                if ((needTac || lost) && !tac) {
+                    const sent = await sendTac();
+                    tac = await askTac(sent.sent ? error : sent.error);
+                    if (mine !== run) return;
+                }
+                let pin;
+                if (!otpOnly && existing && !lost) {
+                    pin = await askPin("Enter Your Passcode", "Use the same 6-digit passcode as your other device.", error);
+                    if (mine !== run) return;
+                } else if (!otpOnly) {
+                    pin = await askPin("Set Up 6-Digit Passcode", "Use it to log in quickly and approve transactions on this device.", error);
+                    if (mine !== run) return;
+                    const again = await askPin("Confirm Passcode", "Enter your 6-digit passcode again.", "");
+                    if (mine !== run) return;
+                    if (again !== pin) { error = "Passcodes do not match. Try again."; continue; }
+                }
+                const out = await submit(pin, tac, lost);
+                if (!out.error) return finish({ view: done(), out });
+                error = out.error;
+                if (/TAC/.test(error)) tac = "";
+                if (otpOnly && !needTac) { say(q("#pinMessage"), error); alert(error); f.remove(); return onClose(); }
+            }
+        }
+        function done() {
+            if (passcode) return { root: f, brand: "M&E Connect", done(fn) { f.remove(); fn(); } };
+            return { root: f, done(fn) {
+                go(4);
+                q("#registeredTime").textContent = new Date().toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+                hide(q("#activeAfterTime").parentElement);
+                const cool = all("#step4 p").find(p => p.textContent.includes("Cooling-Off"));
+                if (cool) hide(cool.parentElement.parentElement);
+                hide(q("#btnRestart"));
+                q("#btnFinish").onclick = fn;
+            } };
+        }
+        start();
+        return finished;
     }
-    // halaman biometrik; register() mesti pulangkan { success } atau { error }
     // bahagian biometrik dalam Profile; register(password) mesti pulangkan { success } atau { error }
     async function biometric(host, register, enabled) {
         const { d, q } = await frame("tm-bio.html", host);
@@ -204,13 +238,13 @@
         hide(q("#btnSimSuccess").parentElement);
         hide(q("#toast"));
         const pass = d.createElement("input"), msg = d.createElement("p");
-        pass.type = "password"; pass.placeholder = "Your password"; pass.autocomplete = "current-password";
-        pass.setAttribute("aria-label", "Password");
+        pass.type = "password"; pass.placeholder = "Your 6-digit passcode"; pass.inputMode = "numeric"; pass.maxLength = 6; pass.autocomplete = "off";
+        pass.setAttribute("aria-label", "Passcode");
         pass.className = "w-full py-3 px-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm text-center";
         msg.className = "text-xs text-rose-500";
         q("#btnActivate").before(pass, msg);
         const run = async () => {
-            if (!pass.value) { show("Intro"); msg.textContent = "Enter your password first."; return pass.focus(); }
+            if (!pass.value) { show("Intro"); msg.textContent = "Enter your passcode first."; return pass.focus(); }
             msg.textContent = "";
             show("Scanning");
             let out;
@@ -229,6 +263,7 @@
             if (kind === "ok") return view.done(fn);
             view.root.remove();
             Object.assign(view, shell(), { done: null });
+            if (view.brand) view.root.querySelector(".logo").textContent = view.brand;
         }
         const look = { ok: ["✓", "Success", ""], bad: ["✕", "Cancelled", "bad"] }[kind] || ["⏱", /expired/i.test(title) ? "Timed out" : "Pending", "wait"];
         view.show(`<div class="ico ${kind || "wait"}" >${look[0]}</div><span class="pill ${look[2]}">${look[1]}</span><h2 style="font-size:24px">${title}</h2><p>${safe(text)}</p>${rows.length ? `<div class="card">${rows.map(([k, v]) => `<div class="row"><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>` : ""}`,
