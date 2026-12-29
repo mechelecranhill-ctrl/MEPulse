@@ -6,12 +6,14 @@ class AppSidebar extends HTMLElement {
 
         const avatarHtml = staffAvatar
             ? `<img src="${staffAvatar}" alt="Profile">`
-            : `<i class="fa-solid fa-user-circle"></i>`;
+            : `<svg class="sb-ico" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="4"/><path d="M5 19.5c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg>`;
 
         this.innerHTML = `
             <div class="overlay" id="overlay"></div>
 
             <div class="sidebar" id="sidebar">
+
+                <div class="sb-top"></div>
 
                 <div class="sidebar-profile">
                     <div class="profile-img-wrapper" id="profileBtn" title="Edit profile">
@@ -21,78 +23,64 @@ class AppSidebar extends HTMLElement {
                     <div class="profile-role">${staffRole.toUpperCase()}</div>
                 </div>
 
-                <a href="sections.html" class="menu-link">Home</a>
+                <nav class="sb-scroll" aria-label="Menu Sidebar">
+                <div class="sb-section-label">UTAMA</div>
+                <a href="sections.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg><span>Home</span></span></a>
 
                 <div class="menu-group">
-                    <a href="#" class="menu-parent" id="dashboardBtn">
-                        Dashboard-Contracts <span class="arrow">▼</span>
-                    </a>
-                    <div class="submenu" id="dashboardMenu">
+                    <a href="#" class="menu-parent" id="dashboardBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Dashboard-Contracts</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
+                    <div class="submenu open" id="dashboardMenu"><div class="submenu-inner">
                         <a href="#" data-section="Seksyen Selenggara" class="menu-link">Seksyen Selenggara</a>
                         <a href="#" data-section="Seksyen Pematuhan Peraturan" class="menu-link">Seksyen Pematuhan Peraturan</a>
-                    </div>
+                    </div></div>
                 </div>
 
                 <div class="menu-group">
-                    <a href="#" class="menu-parent" id="indentsBtn">
-                        Dashboard-Indents <span class="arrow">▼</span>
-                    </a>
-                    <div class="submenu" id="indentsMenu">
+                    <a href="#" class="menu-parent" id="indentsBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/></svg><span>Dashboard-Indents</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
+                    <div class="submenu open" id="indentsMenu"><div class="submenu-inner">
                         <a href="#" data-section="Seksyen Selenggara" class="menu-link">Seksyen Selenggara</a>
                         <a href="#" data-section="Seksyen Pematuhan Peraturan" class="menu-link">Seksyen Pematuhan Peraturan</a>
-                    </div>
+                    </div></div>
                 </div>
 
                 <div class="menu-group">
-                    <a href="#" class="menu-parent" id="quotationBtn">
-                        Blueform Approvals <span class="arrow">▼</span>
-                    </a>
-                    <div class="submenu" id="quotationMenu">
+                    <a href="#" class="menu-parent" id="quotationBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Blueform Approvals</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
+                    <div class="submenu open" id="quotationMenu"><div class="submenu-inner">
                         <a href="app-tech.html" class="menu-link">Document Preparations</a>
                         <a href="app-exec.html" class="menu-link">Request for Approval</a>
                         <a href="app-sect.html" class="menu-link">Review & Verification</a>
                         <a href="app-dept.html" class="menu-link">Approval Endorsement</a>
-                    </div>
+                    </div></div>
                 </div>
 
                 <div class="menu-group">
-                    <a href="#" class="menu-parent" id="closingBtn">
-                        Contract & Indent Closing <span class="arrow">▼</span>
-                    </a>
-                    <div class="submenu" id="closingMenu">
+                    <a href="#" class="menu-parent" id="closingBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 15h6"/></svg><span>Contract & Indent Closing</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
+                    <div class="submenu open" id="closingMenu"><div class="submenu-inner">
                         <a href="contract-closing.html" class="menu-link">Contract Closing</a>
                         <a href="indent-closing.html" class="menu-link">Indent Closing</a>
-                    </div>
+                    </div></div>
                 </div>
 
-                <a href="userdirectory.html" class="menu-link">User Directory</a>
-
-                <style>
-                    .trustme-box{margin:12px;padding:6px;border-radius:16px;background:rgba(245,179,1,.12);border:1px solid rgba(245,179,1,.45)}
-                    .trustme-box .menu-link.trustme-link{display:flex;align-items:center;gap:12px;padding:10px;border:0;border-radius:11px;text-align:left}
-                    .trustme-box .menu-link.trustme-link:hover{background:rgba(245,179,1,.22)}
-                    .trustme-box svg{flex:none;width:34px;height:34px;padding:7px;border-radius:10px;background:#F5B301;fill:none;stroke:#1E1B4B;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-                    .trustme-box b{display:block;font-size:14px}
-                    .trustme-box small{display:block;font-size:11px;opacity:.75;font-weight:400}
-                </style>
+                <div class="sb-org">
+                <div class="sb-divider"></div>
+                <div class="sb-section-label">ORGANISASI</div>
+                </div>
+                <a href="userdirectory.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>User Directory</span></span></a>
                 <div class="trustme-box">
-                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Confirm approvals</small></span></a>
+                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Confirm approvals</small></span></a>
                     <a href="profile.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span><b>Profile</b><small>Devices and biometrics</small></span></a>
                 </div>
 
-                <a href="#" id="logoutBtn" class="menu-link">Logout</a>
+                </nav>
+
+                <div class="sb-footer"><button type="button" id="logoutBtn">Logout</button></div>
             </div>
 
             <div class="hamburger-wrapper">
-                <button class="hamburger" id="hamburger">
-                    <input type="checkbox" id="menuToggle">
-                    <svg viewBox="0 0 32 32">
-                        <path class="line line-top-bottom" d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6 L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22 L7 22" />
-                        <path class="line" d="M7 16 27 16" />
-                    </svg>
+                <button type="button" class="hamburger" id="hamburger" aria-label="Buka atau tutup sidebar" aria-expanded="false">
+                    <span class="burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
                 </button>
             </div>
-            <div class="hamburger-box"></div>
 
             <div class="logout-modal" id="logoutModal">
                 <div class="logout-box">
@@ -144,6 +132,7 @@ class AppSidebar extends HTMLElement {
             this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
             this.closingBtn.closest(".menu-group").style.display = "none";
             this.querySelector(".trustme-box").style.display = "none";
+            this.querySelector(".sb-org").style.display = "none";
             this.profileBtn.style.pointerEvents = "none";
         }
     }
@@ -152,7 +141,6 @@ class AppSidebar extends HTMLElement {
         this.sidebar = this.querySelector("#sidebar");
         this.overlay = this.querySelector("#overlay");
         this.btn = this.querySelector("#hamburger");
-        this.checkbox = this.querySelector("#menuToggle");
 
         this.logoutBtn = this.querySelector("#logoutBtn");
         this.logoutModal = this.querySelector("#logoutModal");
@@ -164,19 +152,15 @@ class AppSidebar extends HTMLElement {
 
         this.dashboardBtn = this.querySelector("#dashboardBtn");
         this.dashboardMenu = this.querySelector("#dashboardMenu");
-        this.dashArrow = this.querySelector("#dashboardBtn .arrow");
 
         this.indentsBtn = this.querySelector("#indentsBtn");
         this.indentsMenu = this.querySelector("#indentsMenu");
-        this.indentsArrow = this.querySelector("#indentsBtn .arrow");
 
         this.quotationBtn = this.querySelector("#quotationBtn");
         this.quotationMenu = this.querySelector("#quotationMenu");
-        this.quoteArrow = this.querySelector("#quotationBtn .arrow");
 
         this.closingBtn = this.querySelector("#closingBtn");
         this.closingMenu = this.querySelector("#closingMenu");
-        this.closingArrow = this.querySelector("#closingBtn .arrow");
 
         this.menuLinks = this.querySelectorAll(".menu-link");
         this.subLinks = this.querySelectorAll("#dashboardMenu a[data-section]");
@@ -185,30 +169,27 @@ class AppSidebar extends HTMLElement {
 
     bindEvents() {
         this.btn.addEventListener("click", () => this.toggle());
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") this.close(); });
         this.overlay.addEventListener("click", () => this.close());
 
         this.dashboardBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            const isOpen = this.dashboardMenu.classList.toggle("open");
-            this.dashArrow.innerText = isOpen ? "▲" : "▼";
+            this.dashboardMenu.classList.toggle("open");
         });
 
         this.indentsBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            const isOpen = this.indentsMenu.classList.toggle("open");
-            this.indentsArrow.innerText = isOpen ? "▲" : "▼";
+            this.indentsMenu.classList.toggle("open");
         });
 
         this.quotationBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            const isOpen = this.quotationMenu.classList.toggle("open");
-            this.quoteArrow.innerText = isOpen ? "▲" : "▼";
+            this.quotationMenu.classList.toggle("open");
         });
 
         this.closingBtn.addEventListener("click", (e) => {
             e.preventDefault();
-            const isOpen = this.closingMenu.classList.toggle("open");
-            this.closingArrow.innerText = isOpen ? "▲" : "▼";
+            this.closingMenu.classList.toggle("open");
         });
 
         this.logoutBtn.addEventListener("click", (e) => {
@@ -277,7 +258,6 @@ class AppSidebar extends HTMLElement {
 
         if (fullPath === "dashboard-contract.html") {
             this.dashboardMenu.classList.add("open");
-            this.dashArrow.innerText = "▲";
 
             if (currentSectionId) {
                 this.subLinks.forEach(link => {
@@ -290,7 +270,6 @@ class AppSidebar extends HTMLElement {
 
         if (fullPath === "dashboard-indent.html") {
             this.indentsMenu.classList.add("open");
-            this.indentsArrow.innerText = "▲";
 
             if (currentSectionId) {
                 this.indentLinks.forEach(link => {
@@ -304,13 +283,11 @@ class AppSidebar extends HTMLElement {
         const quotePages = ['app-tech.html', 'app-exec.html', 'app-sect.html', 'app-dept.html'];
         if (quotePages.includes(fullPath)) {
             this.quotationMenu.classList.add("open");
-            this.quoteArrow.innerText = "▲";
         }
 
         const closingPages = ['contract-closing.html', 'indent-closing.html'];
         if (closingPages.includes(fullPath)) {
             this.closingMenu.classList.add("open");
-            this.closingArrow.innerText = "▲";
         }
 
         this.menuLinks.forEach(link => {
@@ -323,14 +300,16 @@ class AppSidebar extends HTMLElement {
 
     toggle() {
         const isOpen = this.sidebar.classList.toggle("active");
-        this.overlay.classList.toggle("active");
-        this.checkbox.checked = isOpen;
+        this.overlay.classList.toggle("active", isOpen);
+        this.btn.classList.toggle("is-open", isOpen);
+        this.btn.setAttribute("aria-expanded", isOpen);
     }
 
     close() {
         this.sidebar.classList.remove("active");
         this.overlay.classList.remove("active");
-        this.checkbox.checked = false;
+        this.btn.classList.remove("is-open");
+        this.btn.setAttribute("aria-expanded", false);
     }
 
     showNotice(type, title, message) {
