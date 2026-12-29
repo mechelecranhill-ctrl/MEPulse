@@ -196,3 +196,11 @@
 
     Object.assign(window.UI, { cachedJson, watchData });
 })();
+
+/* Empty state: mesej "No ... found" / "Tiada ..." dapat gaya kosong */
+(function(){
+  function mark(){document.querySelectorAll('td,p,div').forEach(function(e){
+    var on=!e.children.length&&/^\s*(No\s.+(found|yet|records?|data)|Tiada\s.+)[.!]?\s*$/i.test(e.textContent);
+    if(on!==e.classList.contains('ui-empty'))e.classList.toggle('ui-empty',on)})}
+  var t;new MutationObserver(function(){clearTimeout(t);t=setTimeout(mark,150)}).observe(document.documentElement,{childList:true,subtree:true});mark();
+})();
