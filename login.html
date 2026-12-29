@@ -362,7 +362,7 @@ form {
 }
 </style>
 <link rel="stylesheet" href="brand.css">
-<script src="mfa.js?v=p7"></script>
+<script src="mfa.js?v=p8"></script>
 <script src="toast.js"></script>
 <link rel="stylesheet" href="polish.css">
 </head>
@@ -505,7 +505,7 @@ async function peerEnroll(r, user){
     show(`Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload(), others);
     for (let i = 0; i < 30 && view.root.isConnected && !moved; i++) {
         await new Promise(ok => setTimeout(ok, 2000));
-        const s = await call({ step: "status", id: out.id });
+        const s = await call({ step: "status", id: out.id, ...await meDevice.pendingProof(user) });
         if (moved) return;
         if (s.success) { await meDevice.promote(user); return enter(s); }
         if (s.error) break;
@@ -545,7 +545,7 @@ async function enrollDevice(r, user, dev){
     TrustMEUI.result(view, "", `Enter ${out.number} on your other device`, "Open M&E Connect there within 60 seconds. Keep this screen open.", "Cancel", () => location.reload());
     for (let i = 0; i < 30 && view.root.isConnected; i++) {
         await new Promise(ok => setTimeout(ok, 2000));
-        const s = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "status", id: out.id });
+        const s = await meDevice.post(API_URL, "enroll", { ticket: r.ticket, step: "status", id: out.id, ...await meDevice.pendingProof(user) });
         if (s.success) return active(s);
         if (s.error) return TrustMEUI.result(view, "bad", "Not approved", s.error);
     }
