@@ -67,8 +67,8 @@ class AppSidebar extends HTMLElement {
                 </div>
                 <a href="userdirectory.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>User Directory</span></span></a>
                 <div class="trustme-box">
-                    <a href="trustme.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg><span><b>TrustME</b><small>Confirm approvals</small></span></a>
-                    <a href="profile.html" class="menu-link trustme-link"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span><b>Profile</b><small>Devices and biometrics</small></span></a>
+                    <a href="trustme.html" class="menu-link" id="tmLink"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg><span>TrustME</span></span><span class="sb-inactive" id="tmInactive" hidden>Belum aktif</span></a>
+                    <a href="profile.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></span></a>
                 </div>
 
                 </nav>
@@ -127,6 +127,7 @@ class AppSidebar extends HTMLElement {
         this.bindEvents();
         this.loadDashboardLinks();
         this.setActiveMenu();
+        if (localStorage.getItem("role") !== "guest") this.checkTrustME();
 
         if (localStorage.getItem("role") === "guest") {
             this.querySelector("#quotationBtn").closest(".menu-group").style.display = "none";
@@ -230,6 +231,30 @@ class AppSidebar extends HTMLElement {
                 }
             });
         });
+    }
+
+    // Tunjuk "Belum aktif" jika TrustME belum diaktifkan pada peranti ini
+    async checkTrustME() {
+        const user = localStorage.getItem("me_user");
+        if (!user || !localStorage.getItem("me_token")) return;
+        try {
+            if (!window.meDevice) {
+                await new Promise((ok, no) => {
+                    const s = document.createElement("script");
+                    s.src = "mfa.js";
+                    s.onload = ok;
+                    s.onerror = no;
+                    document.head.appendChild(s);
+                });
+            }
+            const dev = await meDevice.load(user);
+            const mine = await meDevice.post(API_URL, "mine", {});
+            if (!Array.isArray(mine.devices)) return; // status tak pasti: jangan tunjuk apa-apa
+            const active = dev && mine.devices.some(d => d.id === dev.id && d.status === "active" && d.trustme);
+            this.querySelector("#tmInactive").hidden = !!active;
+        } catch (e) {
+            console.error("TrustME status:", e);
+        }
     }
 
     async loadDashboardLinks() {
