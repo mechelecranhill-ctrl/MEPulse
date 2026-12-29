@@ -62,7 +62,7 @@
             }
         }
 
-        if (isApi && response.status === 401 && path !== "/login") {
+        if (isApi && response.status === 401 && path !== "/login" && path !== "/mfa/quick") {
             { const last = localStorage.getItem("me_user"); localStorage.clear(); if (last) localStorage.setItem("me_user", last); }
             window.location.href = "login.html";
         }
