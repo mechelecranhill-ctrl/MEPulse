@@ -2,29 +2,29 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Profile | M&E Connect</title>
 <link rel="manifest" href="manifest.json">
-<link rel="stylesheet" href="trustme.css">
+<link rel="stylesheet" href="profile.css">
 <script src="api-auth.js"></script>
 <script src="toast.js"></script>
 <link rel="stylesheet" href="polish.css?v=2">
 </head>
 <body>
-<header><div>
-<a href="sections.html">Back</a>
-<h1>Profile</h1>
-<p id="who"></p>
-</div></header>
+<div class="pf">
+<aside class="who">
+<a class="back" href="sections.html">Back</a>
+<div class="avatar" id="avatar" aria-hidden="true"></div>
+<div><h1 id="name">Profile</h1><p id="who"></p></div>
+<a class="btn alt" href="trustme.html">Open TrustME</a>
+</aside>
 <main>
-<section>
-<h2>My devices (max 3)</h2>
-<p class="hint" id="msg" role="status">Loading…</p>
-<div id="list"></div>
-<a class="link" href="trustme.html">Register this device</a>
-</section>
-<div id="bio"></div>
+<section class="c devices"><h2>My devices</h2><p class="hint" id="msg" role="status">Loading…</p><div id="list" class="slots"></div></section>
+<section class="c bio"><h2>Biometrics</h2><p class="hint" id="bioState">Use fingerprint or face instead of typing your passcode.</p>
+<form id="bioForm"><label for="bioPin">6-digit passcode</label><input id="bioPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
+<button class="btn" id="bioBtn">Enable biometrics</button></form></section>
 </main>
+</div>
 <script src="ui.js"></script>
 <script src="mfa.js"></script>
 <script src="trustme-ui.js"></script>
@@ -33,22 +33,32 @@ const API = 'https://me-connect-api.mech-elec-ranhill.workers.dev';
 const $ = id => document.getElementById(id);
 const user = localStorage.getItem('me_user');
 if (!localStorage.getItem('me_token')) location.href = 'login.html';
-$('who').textContent = `${localStorage.getItem('staff_name') || ''} (${user || ''})`;
+const myName = localStorage.getItem('staff_name') || 'Profile';
+$('name').textContent = myName;
+$('who').textContent = user || '';
+$('avatar').textContent = myName.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
 async function load() {
     const out = await meDevice.post(API, 'mine', {});
     if (!out.devices) return $('msg').textContent = out.error;
     const here = (await meDevice.load(user))?.id;
     $('msg').textContent = out.devices.length ? '' : 'No registered devices.';
-    $('list').replaceChildren(...out.devices.map(d => {
-        const row = document.createElement('div'), text = document.createElement('p'), del = document.createElement('button');
-        text.className = 'hint';
-        text.textContent = `${d.id === here ? 'This device · ' : ''}${d.status === 'active' ? 'Active' : 'Waiting for admin, code ' + d.code} · ${d.created_at} UTC · ${d.label}`;
-        del.textContent = 'Remove';
-        del.onclick = () => remove(d.id);
-        row.append(text, del);
-        return row;
-    }));
+    const slots = out.devices.map(d => {
+        const card = document.createElement('article'), title = document.createElement('h3'), info = document.createElement('p'), del = document.createElement('button');
+        card.className = 'slot' + (d.id === here ? ' here' : '');
+        title.textContent = d.id === here ? 'This device' : d.status === 'active' ? 'Active device' : 'Waiting for admin';
+        info.textContent = `${d.status === 'active' ? '' : 'Code ' + d.code + '. '}${d.label || ''} (added ${d.created_at} UTC)`;
+        del.className = 'btn danger'; del.textContent = 'Remove'; del.onclick = () => remove(d.id);
+        card.append(title, info, del);
+        return card;
+    });
+    while (slots.length < 3) {
+        const free = document.createElement('article');
+        free.className = 'slot free';
+        free.innerHTML = '<h3>Free slot</h3><p>Log in on another device to add it.</p>';
+        slots.push(free);
+    }
+    $('list').replaceChildren(...slots);
 }
 
 async function remove(id) {
@@ -59,11 +69,17 @@ async function remove(id) {
     load();
 }
 
-meDevice.load('bio').then(bio => TrustMEUI.biometric($('bio'), async pin => {
-    const out = await meDevice.bioRegister(API, user, pin);
-    if (out.success) load();
-    return out;
-}, bio?.user === user));
+const bioOn = () => { $('bioState').textContent = 'Biometrics is on for this device.'; $('bioForm').hidden = true; };
+meDevice.load('bio').then(bio => bio?.user === user && bioOn());
+$('bioForm').onsubmit = async e => {
+    e.preventDefault();
+    $('bioBtn').disabled = true;
+    const out = await meDevice.bioRegister(API, user, $('bioPin').value).catch(() => ({ error: 'Biometric setup was not completed. Try again.' }));
+    $('bioBtn').disabled = false;
+    $('bioPin').value = '';
+    if (!out.success) return toast(out.error || 'Unable to enable biometrics.');
+    bioOn(); load();
+};
 load().catch(() => $('msg').textContent = 'Unable to load.');
 </script>
 </body>
