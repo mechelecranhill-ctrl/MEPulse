@@ -98,7 +98,13 @@
         }
     }
 
-    window.meDevice = { bioRecord, promote, pickSlot, proof, pendingProof, enroll, load, sign, post, bioRegister, bioLogin, all: async () => (await settle(), await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
+    // matikan biometrik pada peranti ini (buang rekod tempatan)
+    async function bioForget(user) {
+        if (await load("bio:" + user)) await wait((await store("readwrite")).delete("bio:" + user));
+        if ((await load("bio"))?.user === user) await wait((await store("readwrite")).delete("bio"));
+    }
+
+    window.meDevice = { bioForget, bioRecord, promote, pickSlot, proof, pendingProof, enroll, load, sign, post, bioRegister, bioLogin, all: async () => (await settle(), await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
