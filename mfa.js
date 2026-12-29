@@ -86,7 +86,18 @@
         return r.slots[Number(n) - 1]?.id || null;
     }
 
-    window.meDevice = { bioRecord, promote, pickSlot, proof, enroll, load, sign, post, bioRegister, bioLogin, all: async () => (await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
+    // selepas admin lulus, kunci "pending" menjadi kunci biasa
+    async function settle() {
+        const waiting = (await wait((await store("readonly")).getAll())).filter(x => x.pending && x.key);
+        for (const rec of waiting) {
+            try {
+                const out = await post("https://me-connect-api.mech-elec-ranhill.workers.dev", "pending", await proof(rec, ":pending", true));
+                if (Array.isArray(out)) await promote(rec.user);
+            } catch (_) { }
+        }
+    }
+
+    window.meDevice = { bioRecord, promote, pickSlot, proof, enroll, load, sign, post, bioRegister, bioLogin, all: async () => (await settle(), await wait((await store("readonly")).getAll())).filter(x => x.key && !x.pending) };
 
     // popup TrustME di peranti lama bila ada peranti baru
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
