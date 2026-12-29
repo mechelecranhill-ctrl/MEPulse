@@ -59,7 +59,7 @@
         }
         return { deviceId: dev.id, nonce: held.nonce, signature: await sign(dev, held.nonce + suffix) };
     };
-    const pendingProof = async user => proof(await load("pending:" + user), ":status", true);
+    const pendingProof = async user => proof(await load("pending:" + user) || await load(user), ":status", true);
     const bioLogin = async (api, user) => {
         const bio = await bioAssert(api, user);
         return post(api, "bio-login", { ...bio, ...await proof(await load(user)) });
