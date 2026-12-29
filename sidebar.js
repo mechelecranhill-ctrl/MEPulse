@@ -29,7 +29,7 @@ class AppSidebar extends HTMLElement {
 
                 <div class="menu-group">
                     <a href="#" class="menu-parent" id="dashboardBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg><span>Dashboard-Contracts</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
-                    <div class="submenu open" id="dashboardMenu"><div class="submenu-inner">
+                    <div class="submenu" id="dashboardMenu"><div class="submenu-inner">
                         <a href="#" data-section="Seksyen Selenggara" class="menu-link">Seksyen Selenggara</a>
                         <a href="#" data-section="Seksyen Pematuhan Peraturan" class="menu-link">Seksyen Pematuhan Peraturan</a>
                     </div></div>
@@ -37,7 +37,7 @@ class AppSidebar extends HTMLElement {
 
                 <div class="menu-group">
                     <a href="#" class="menu-parent" id="indentsBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/></svg><span>Dashboard-Indents</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
-                    <div class="submenu open" id="indentsMenu"><div class="submenu-inner">
+                    <div class="submenu" id="indentsMenu"><div class="submenu-inner">
                         <a href="#" data-section="Seksyen Selenggara" class="menu-link">Seksyen Selenggara</a>
                         <a href="#" data-section="Seksyen Pematuhan Peraturan" class="menu-link">Seksyen Pematuhan Peraturan</a>
                     </div></div>
@@ -45,7 +45,7 @@ class AppSidebar extends HTMLElement {
 
                 <div class="menu-group">
                     <a href="#" class="menu-parent" id="quotationBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Blueform Approvals</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
-                    <div class="submenu open" id="quotationMenu"><div class="submenu-inner">
+                    <div class="submenu" id="quotationMenu"><div class="submenu-inner">
                         <a href="app-tech.html" class="menu-link">Document Preparations</a>
                         <a href="app-exec.html" class="menu-link">Request for Approval</a>
                         <a href="app-sect.html" class="menu-link">Review & Verification</a>
@@ -55,7 +55,7 @@ class AppSidebar extends HTMLElement {
 
                 <div class="menu-group">
                     <a href="#" class="menu-parent" id="closingBtn"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 15h6"/></svg><span>Contract & Indent Closing</span></span><svg class="sb-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg></a>
-                    <div class="submenu open" id="closingMenu"><div class="submenu-inner">
+                    <div class="submenu" id="closingMenu"><div class="submenu-inner">
                         <a href="contract-closing.html" class="menu-link">Contract Closing</a>
                         <a href="indent-closing.html" class="menu-link">Indent Closing</a>
                     </div></div>
