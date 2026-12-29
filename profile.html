@@ -20,9 +20,7 @@
 </aside>
 <main>
 <section class="c devices"><h2>My devices</h2><p class="hint" id="msg" role="status">Loading…</p><div id="list" class="slots"></div></section>
-<section class="c bio"><h2>Biometrics</h2><p class="hint" id="bioState">Use fingerprint or face instead of typing your passcode.</p>
-<form id="bioForm"><label for="bioPin">6-digit passcode</label><input id="bioPin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required>
-<button class="btn" id="bioBtn">Enable biometrics</button></form></section>
+<div id="bio" class="bio"></div>
 </main>
 </div>
 <script src="ui.js"></script>
@@ -69,17 +67,11 @@ async function remove(id) {
     load();
 }
 
-const bioOn = () => { $('bioState').textContent = 'Biometrics is on for this device.'; $('bioForm').hidden = true; };
-meDevice.load('bio').then(bio => bio?.user === user && bioOn());
-$('bioForm').onsubmit = async e => {
-    e.preventDefault();
-    $('bioBtn').disabled = true;
-    const out = await meDevice.bioRegister(API, user, $('bioPin').value).catch(() => ({ error: 'Biometric setup was not completed. Try again.' }));
-    $('bioBtn').disabled = false;
-    $('bioPin').value = '';
-    if (!out.success) return toast(out.error || 'Unable to enable biometrics.');
-    bioOn(); load();
-};
+meDevice.load('bio').then(bio => TrustMEUI.biometric($('bio'), async pin => {
+    const out = await meDevice.bioRegister(API, user, pin);
+    if (out.success) load();
+    return out;
+}, bio?.user === user));
 load().catch(() => $('msg').textContent = 'Unable to load.');
 </script>
 </body>
