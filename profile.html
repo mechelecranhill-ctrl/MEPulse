@@ -5,22 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Profile | M&E Connect</title>
 <link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
+<link rel="stylesheet" href="sidebar.css">
+<script src="session.js"></script>
+<script src="sidebar.js" defer></script>
 <link rel="stylesheet" href="profile.css">
 <script src="api-auth.js"></script>
 <script src="toast.js"></script>
 <link rel="stylesheet" href="polish.css?v=2">
 </head>
 <body>
+<app-sidebar></app-sidebar>
 <div class="pf">
 <aside class="who">
-<a class="back" href="sections.html">Back</a>
 <div class="avatar" id="avatar" aria-hidden="true"></div>
-<div><h1 id="name">Profile</h1><p id="who"></p></div>
-<a class="btn alt" href="trustme.html">Open TrustME</a>
+<div class="id"><h1 id="name">Profile</h1><p id="who"></p></div>
+<nav class="tabs" aria-label="Profile sections">
+<a href="#devices" data-tab="devices"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>My devices</a>
+<a href="#biometrics" data-tab="biometrics"><i class="fa-solid fa-fingerprint" aria-hidden="true"></i>Biometrics</a>
+</nav>
+<a class="tm" href="trustme.html"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i>Open TrustME</a>
 </aside>
 <main>
-<section class="c devices"><h2>My devices</h2><p class="hint" id="msg" role="status">Loading…</p><div id="list" class="slots"></div></section>
-<div id="bio" class="bio"></div>
+<div class="view" id="view-devices"><section class="c devices"><h2>My devices</h2><p class="hint" id="msg" role="status"></p><div id="list" class="slots" aria-busy="true"><article class="slot sk" aria-hidden="true"><i class="bone t"></i><i class="bone"></i><i class="bone s"></i><i class="bone b"></i></article><article class="slot sk" aria-hidden="true"><i class="bone t"></i><i class="bone"></i><i class="bone s"></i><i class="bone b"></i></article><article class="slot sk" aria-hidden="true"><i class="bone t"></i><i class="bone"></i><i class="bone s"></i><i class="bone b"></i></article></div></section></div>
+<div class="view" id="view-biometrics" hidden><div id="bio" class="bio"></div></div>
 </main>
 </div>
 <script src="ui.js"></script>
@@ -36,25 +44,37 @@ $('name').textContent = myName;
 $('who').textContent = user || '';
 $('avatar').textContent = myName.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 
+// ringkaskan user agent kepada nama yang orang faham
+function describe(d) {
+    const s = String(d.label || '');
+    const os = [['iPhone', 'iPhone'], ['iPad', 'iPad'], ['Android', 'Android'], ['Windows', 'Windows PC'], ['Mac', 'Mac']].find(([k]) => s.includes(k))?.[1] || 'Device';
+    const app = [['Edg', 'Edge'], ['CriOS', 'Chrome'], ['Chrome', 'Chrome'], ['Firefox', 'Firefox'], ['Safari', 'Safari']].find(([k]) => s.includes(k))?.[1];
+    return app ? `${os}, ${app}` : os;
+}
+const day = v => { const t = new Date(String(v).replace(' ', 'T') + 'Z'); return isNaN(t) ? v : t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+
 async function load() {
     const out = await meDevice.post(API, 'mine', {});
-    if (!out.devices) return $('msg').textContent = out.error;
+    if (!out.devices) { $('list').replaceChildren(); return $('msg').textContent = out.error; }
     const here = (await meDevice.load(user))?.id;
     $('msg').textContent = out.devices.length ? '' : 'No registered devices.';
     const slots = out.devices.map(d => {
         const card = document.createElement('article'), title = document.createElement('h3'), info = document.createElement('p'), del = document.createElement('button');
         card.className = 'slot' + (d.id === here ? ' here' : '');
-        title.textContent = d.id === here ? 'This device' : d.status === 'active' ? 'Active device' : 'Waiting for admin';
-        info.textContent = `${d.status === 'active' ? '' : 'Code ' + d.code + '. '}${d.label || ''} (added ${d.created_at} UTC)`;
+        title.textContent = describe(d);
+        info.textContent = d.status !== 'active' ? `Waiting for admin, code ${d.code}` : `${d.id === here ? 'This device. ' : ''}Added ${day(d.created_at)}`;
         del.className = 'btn danger'; del.textContent = 'Remove'; del.onclick = () => remove(d.id);
-        card.append(title, info, del);
+        const icon = document.createElement('i');
+        icon.className = `ic fa-solid ${/iPhone|Android/.test(d.label) ? 'fa-mobile-screen' : /iPad/.test(d.label) ? 'fa-tablet-screen-button' : 'fa-laptop'}`;
+        card.append(icon, title, info, del);
         return card;
     });
-    while (slots.length < 3) {
-        const free = document.createElement('article');
-        free.className = 'slot free';
-        free.innerHTML = '<h3>Free slot</h3><p>Log in on another device to add it.</p>';
-        slots.push(free);
+    const free = 3 - slots.length;
+    if (free > 0) {
+        const row = document.createElement('p');
+        row.className = 'free';
+        row.textContent = `${free} free ${free > 1 ? 'slots' : 'slot'}. Log in on another device to add it.`;
+        slots.push(row);
     }
     $('list').replaceChildren(...slots);
 }
@@ -67,12 +87,20 @@ async function remove(id) {
     load();
 }
 
+function show() {
+    const tab = location.hash === '#biometrics' ? 'biometrics' : 'devices';
+    for (const v of ['devices', 'biometrics']) $('view-' + v).hidden = v !== tab;
+    document.querySelectorAll('[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
+}
+addEventListener('hashchange', show);
+show();
+
 meDevice.load('bio').then(bio => TrustMEUI.biometric($('bio'), async pin => {
     const out = await meDevice.bioRegister(API, user, pin);
     if (out.success) load();
     return out;
 }, bio?.user === user));
-load().catch(() => $('msg').textContent = 'Unable to load.');
+load().catch(() => { $('list').replaceChildren(); $('msg').textContent = 'Unable to load. Refresh the page to try again.'; });
 </script>
 </body>
 </html>
