@@ -441,3 +441,6 @@ class AppSidebar extends HTMLElement {
 }
 
 customElements.define("app-sidebar", AppSidebar);
+
+// sorok pautan User Directory daripada guest
+if (localStorage.getItem("role") === "guest") document.head.insertAdjacentHTML("beforeend", '<style>a.menu-link[href="userdirectory.html"]{display:none!important}</style>');
