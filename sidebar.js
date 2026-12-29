@@ -23,8 +23,8 @@ class AppSidebar extends HTMLElement {
                     <div class="profile-role">${staffRole.toUpperCase()}</div>
                 </div>
 
-                <nav class="sb-scroll" aria-label="Menu Sidebar">
-                <div class="sb-section-label">UTAMA</div>
+                <nav class="sb-scroll" aria-label="Sidebar menu">
+                <div class="sb-section-label">MAIN</div>
                 <a href="sections.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg><span>Home</span></span></a>
 
                 <div class="menu-group">
@@ -63,11 +63,11 @@ class AppSidebar extends HTMLElement {
 
                 <div class="sb-org">
                 <div class="sb-divider"></div>
-                <div class="sb-section-label">ORGANISASI</div>
+                <div class="sb-section-label">ORGANIZATION</div>
                 </div>
                 <a href="userdirectory.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>User Directory</span></span></a>
                 <div class="trustme-box">
-                    <a href="trustme.html" class="menu-link" id="tmLink"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg><span>TrustME</span></span><span class="sb-inactive" id="tmInactive" hidden>Belum aktif</span></a>
+                    <a href="trustme.html" class="menu-link" id="tmLink"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></svg><span>TrustME</span></span><span class="sb-inactive" id="tmInactive" hidden>Not active</span></a>
                     <a href="profile.html" class="menu-link"><span class="sb-label"><svg class="sb-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Profile</span></span></a>
                 </div>
 
@@ -77,7 +77,7 @@ class AppSidebar extends HTMLElement {
             </div>
 
             <div class="hamburger-wrapper">
-                <button type="button" class="hamburger" id="hamburger" aria-label="Buka atau tutup sidebar" aria-expanded="false">
+                <button type="button" class="hamburger" id="hamburger" aria-label="Open or close sidebar" aria-expanded="false">
                     <span class="burger-lines" aria-hidden="true"><span></span><span></span><span></span></span>
                 </button>
             </div>
