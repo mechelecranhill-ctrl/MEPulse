@@ -358,6 +358,16 @@
             tick();
         });
     }
+    const sigBox = (kind, label) => `<figure style="margin:0;flex:1;min-width:0;text-align:center"><div style="display:grid;place-items:center;height:96px;padding:8px;background:#fff;border:1px dashed #cbd5e1;border-radius:12px;color:#64748b;font-size:12px"><span data-empty="${kind}">Not uploaded</span><img data-sig="${kind}" alt="${label}" hidden style="max-width:100%;max-height:78px"></div><figcaption style="margin-top:4px;font-size:12px">${label}</figcaption></figure>`;
+    const sigShow = (root, kind, src) => {
+        const img = root.q(`img[data-sig="${kind}"]`);
+        if (!img || !src) return;
+        const empty = root.q(`[data-empty="${kind}"]`);
+        img.onload = () => { img.hidden = false; empty.hidden = true; };
+        img.onerror = () => { img.hidden = true; empty.hidden = false; empty.textContent = "Preview unavailable"; };
+        img.src = src;
+    };
+
     // after activation: consent, then signature and initial (skipped if already saved)
     async function onboard(api, change) {
         const id = localStorage.getItem("staff_id");
@@ -381,15 +391,16 @@
         }
         for (const kind of missing) {
             await new Promise(done => {
-                view.show(`<div class="ico">✍️</div><h2>Upload your ${kind}</h2><p>JPG or PNG, max 500 KB.</p><div class="card"><input type="file" accept="image/png,image/jpeg" aria-label="${kind} file"><img alt="" hidden style="display:block;max-width:100%;max-height:140px;margin:12px auto 0;background:#fff;border-radius:12px"></div><div class="err"></div>`,
+                view.show(`<div class="ico">✍️</div><h2>Upload your ${kind}</h2><p>JPG or PNG, max 500 KB.</p><div class="card"><input type="file" accept="image/png,image/jpeg" aria-label="${kind} file"><div style="display:flex;gap:10px;margin-top:12px">${sigBox("old", "Current " + kind)}${sigBox("new", "New preview")}</div></div><div class="err"></div>`,
                     [["Save and continue", save], ["Later", later, "ghost"]]);
                 let data = "";
+                sigShow(view, "old", rows[0]?.[kind]);
                 view.q("input").onchange = e => {
                     const file = e.target.files[0];
                     data = "";
                     if (!file || !/^image\/(png|jpeg)$/.test(file.type) || file.size > 500000) return view.q(".err").textContent = "Use JPG or PNG, max 500 KB.";
                     const reader = new FileReader();
-                    reader.onload = () => { data = reader.result; view.q("img").src = data; view.q("img").hidden = false; view.q(".err").textContent = ""; };
+                    reader.onload = () => { data = reader.result; sigShow(view, "new", data); view.q(".err").textContent = ""; };
                     reader.readAsDataURL(file);
                 };
                 async function save() {
@@ -406,5 +417,5 @@
         })();
         return skipped;
     }
-    window.TrustMEUI = { screen: shell, activate, biometric, approve, result, onboard };
+    window.TrustMEUI = { sigBox, sigShow, screen: shell, activate, biometric, approve, result, onboard };
 })();
