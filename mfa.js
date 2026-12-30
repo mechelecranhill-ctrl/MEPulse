@@ -62,7 +62,8 @@
     const pendingProof = async user => proof(await load("pending:" + user) || await load(user), ":status", true);
     const bioLogin = async (api, user) => {
         const bio = await bioAssert(api, user);
-        return post(api, "bio-login", { ...bio, ...await proof(await load(user)) });
+        // "bio" diasingkan: proof() juga ada medan "signature" yang dulu menimpa tandatangan biometrik
+        return post(api, "bio-login", { bio, ...await proof(await load(user)) });
     };
     async function enroll(api, user, body) {
         await navigator.storage?.persist?.();
