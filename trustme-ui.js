@@ -144,8 +144,18 @@
             timer = setInterval(() => { left--; draw(); }, 1000);
         };
         resend.onclick = async () => { const s = await sendTac(); say(otpError, s.sent ? "A new code was sent." : s.error); countdown(); };
+        // TAC hanya dihantar bila pengguna tekan "Send Code"
+        let tacSent = false;
+        const verify = q("#btnVerifyOtp"), verifyLabel = verify.innerHTML;
+        const note = all("#step2 p").find(p => p.textContent.includes("We sent")), noteSent = note?.textContent;
         const askTac = error => new Promise(done => {
-            go(2); countdown(); say(otpError, error || "");
+            go(2); say(otpError, error || "");
+            const reveal = on => {
+                [q("#otpContainer"), resend.parentElement].forEach(e => e.style.display = on ? "" : "none");
+                if (note) note.textContent = on ? noteSent : "Tap Send Code to receive a 6-digit code at your company email.";
+                verify.innerHTML = on ? verifyLabel : "Send Code";
+            };
+            reveal(tacSent);
             if (error) shake(q("#otpContainer"));
             boxes.forEach(b => b.value = "");
             const code = () => boxes.map(b => b.value).join("");
@@ -154,8 +164,18 @@
                 box.oninput = () => { box.value = box.value.replace(/\D/g, "").slice(-1); if (box.value) boxes[i + 1]?.focus(); send(); };
                 box.onkeydown = e => { if (e.key === "Backspace" && !box.value) boxes[i - 1]?.focus(); };
             });
-            q("#btnVerifyOtp").onclick = send;
-            boxes[0].focus();
+            verify.onclick = async () => {
+                if (tacSent) return send();
+                verify.disabled = true;
+                verify.textContent = "Sending…";
+                const s = await sendTac().catch(() => ({ error: "Unable to send the code. Try again." }));
+                verify.disabled = false;
+                tacSent = !!s.sent;
+                reveal(tacSent);
+                say(otpError, tacSent ? "" : s.error);
+                if (tacSent) { countdown(); boxes[0].focus(); }
+            };
+            if (tacSent) boxes[0].focus();
         });
         q("#pinBiometricBtn").style.visibility = "hidden";
         const hint = all("#step3 p").find(p => p.textContent.includes("Biometrics can be"));
@@ -191,11 +211,12 @@
         let run = 0;
         async function start() {
             const mine = ++run;
-            let tac = "", error = "", sent = null;
+            let tac = "", error = "";
+            tacSent = false;
             for (;;) {
                 if ((needTac || lost) && !tac) {
-                    if (!sent?.sent || /expired/i.test(error)) sent = await sendTac();
-                    tac = await askTac(sent.sent ? error : sent.error);
+                    if (/expired/i.test(error)) tacSent = false;
+                    tac = await askTac(error);
                     if (mine !== run) return;
                 }
                 let pin;
