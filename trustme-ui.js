@@ -85,7 +85,7 @@
                 d.documentElement.classList.toggle("dark", matchMedia("(prefers-color-scheme:dark)").matches);
                 ok({ f, d, q });
             };
-            f.src = src;
+            f.src = src + "?v=3"; // elak salinan lama daripada cache
             (host || document.body).appendChild(f);
         });
     }
