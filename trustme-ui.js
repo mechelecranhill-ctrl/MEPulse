@@ -135,15 +135,29 @@
         const phone = all("#step2 p").find(p => p.textContent.includes("+60"));
         if (phone) hide(phone);
         let timer;
+        // cooldown 60s disimpan, jadi keluar dan masuk semula tak boleh pintas
+        const coolKey = "tac_until:" + (localStorage.getItem("me_user") || "");
+        const wait = () => Math.max(0, Math.ceil((Number(localStorage.getItem(coolKey)) - Date.now()) / 1000));
+        const cool = () => localStorage.setItem(coolKey, Date.now() + 60000);
         const countdown = () => {
-            let left = 60;
             clearInterval(timer);
-            resend.disabled = true;
-            const draw = () => { resend.disabled = left > 0; resend.textContent = left > 0 ? `Resend (${left}s)` : "Resend Code"; if (left <= 0) clearInterval(timer); };
+            const draw = () => {
+                const left = wait();
+                resend.disabled = left > 0;
+                resend.textContent = left > 0 ? `Resend (${left}s)` : "Resend Code";
+                if (!tacSent) { verify.disabled = left > 0; verify.textContent = left > 0 ? `Send Code (${left}s)` : "Send Code"; }
+                if (!left) clearInterval(timer);
+            };
             draw();
-            timer = setInterval(() => { left--; draw(); }, 1000);
+            timer = setInterval(draw, 1000);
         };
-        resend.onclick = async () => { const s = await sendTac(); say(otpError, s.sent ? "A new code was sent." : s.error); countdown(); };
+        resend.onclick = async () => {
+            resend.disabled = true;
+            const s = await sendTac().catch(() => ({ error: "Unable to send the code. Try again." }));
+            if (s.sent || /wait/i.test(s.error)) cool();
+            say(otpError, s.sent ? "A new code was sent." : s.error);
+            countdown();
+        };
         // TAC hanya dihantar bila pengguna tekan "Send Code"
         let tacSent = false;
         const verify = q("#btnVerifyOtp"), verifyLabel = verify.innerHTML;
@@ -156,6 +170,8 @@
                 verify.innerHTML = on ? verifyLabel : "Send Code";
             };
             reveal(tacSent);
+            verify.disabled = false;
+            countdown();
             if (error) shake(q("#otpContainer"));
             boxes.forEach(b => b.value = "");
             const code = () => boxes.map(b => b.value).join("");
@@ -171,9 +187,11 @@
                 const s = await sendTac().catch(() => ({ error: "Unable to send the code. Try again." }));
                 verify.disabled = false;
                 tacSent = !!s.sent;
+                if (tacSent || /wait/i.test(s.error)) cool();
                 reveal(tacSent);
                 say(otpError, tacSent ? "" : s.error);
-                if (tacSent) { countdown(); boxes[0].focus(); }
+                countdown();
+                if (tacSent) boxes[0].focus();
             };
             if (tacSent) boxes[0].focus();
         });
@@ -212,7 +230,7 @@
         async function start() {
             const mine = ++run;
             let tac = "", error = "";
-            tacSent = false;
+            tacSent = wait() > 0; // kod yang baru dihantar masih sah
             for (;;) {
                 if ((needTac || lost) && !tac) {
                     if (/expired/i.test(error)) tacSent = false;
