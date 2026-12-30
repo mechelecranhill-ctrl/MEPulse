@@ -40,7 +40,7 @@
     let queue = Promise.resolve();
 
     /* Kad dalam page (bukan dialog): tiada overlay. Satu pada satu masa. */
-    function dialog({ title = '', message = '', confirmText = 'OK', cancelText = null, danger = false, type, input } = {}) {
+    function dialog({ title = '', message = '', confirmText = 'OK', cancelText = null, danger = false, type, input, validate } = {}) {
         if (!cancelText && !input) {
             toast([title, message].filter(t => t && t !== 'Notice').join(': '), type || 'info');
             return Promise.resolve(true);
@@ -64,7 +64,31 @@
             }
             const row = el('div');
             row.style.cssText = 'display:flex;gap:8px';
-            const finish = ok => { card.remove(); resolve(input ? (ok ? field.value : null) : ok); };
+            // validate: pulangkan mesej ralat untuk kekalkan popup terbuka (gegar + teks kecil)
+            const error = el('div', '', '');
+            error.setAttribute('role', 'alert');
+            error.style.cssText = 'color:#fca5a5;font-size:13px;margin:-6px 0 10px;text-align:center';
+            if (validate) card.appendChild(error);
+            let checking = false;
+            const finish = async ok => {
+                if (ok && validate) {
+                    if (checking) return;
+                    checking = true;
+                    error.textContent = 'Checking…';
+                    const message = field.value ? await validate(field.value) : 'Enter your password';
+                    checking = false;
+                    if (!card.isConnected) return;
+                    if (message) {
+                        error.textContent = message;
+                        card.animate({ translate: ['0', '-12px', '12px', '-9px', '9px', '-4px', '0'] }, { duration: 420 });
+                        navigator.vibrate?.(120);
+                        field.value = '';
+                        return field.focus();
+                    }
+                }
+                card.remove();
+                resolve(input ? (ok ? field.value : null) : ok);
+            };
             const button = (label, colour, ink, ok) => {
                 const b = el('button', '', label);
                 b.type = 'button';

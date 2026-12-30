@@ -124,10 +124,12 @@ async function load() {
 
 async function remove(id) {
     if (!await UI.confirm('Remove this device from your account?', { confirmText: 'Continue', danger: true })) return;
-    const password = await UI.dialog({ message: 'Enter your password to remove this device. Biometrics must be enabled again.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove' });
+    const password = await UI.dialog({ message: 'Enter your password to remove this device. Biometrics must be enabled again.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove', validate: async value => {
+        const out = await meDevice.post(API, 'remove-mine', { id, password: value }).catch(() => ({}));
+        return out.success ? '' : out.error || 'Unable to remove. Try again.';
+    } });
     if (!password) return;
-    const out = await meDevice.post(API, 'remove-mine', { id, password });
-    toast(out.success ? 'Device removed.' : out.error);
+    toast('Device removed.');
     load();
 }
 

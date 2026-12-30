@@ -51,10 +51,11 @@ function active() {
     const change = async () => { sessionStorage.removeItem('tm_later'); view.close(); await TrustMEUI.onboard(API, true); active(); };
     const remove = async () => {
         if (!await UI.confirm('Remove TrustME from this device? You will need to activate it again to confirm transactions here.', { confirmText: 'Continue', danger: true })) return;
-        const password = await UI.dialog({ message: 'Enter your password to remove TrustME.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove' });
+        const password = await UI.dialog({ message: 'Enter your password to remove TrustME.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove', validate: async value => {
+            const out = await meDevice.post(API, 'trustme-off', { id: (await meDevice.load(user)).id, password: value }).catch(() => ({}));
+            return out.success ? '' : out.error || 'Unable to remove TrustME. Try again.';
+        } });
         if (!password) return;
-        const out = await meDevice.post(API, 'trustme-off', { id: (await meDevice.load(user)).id, password }).catch(() => ({}));
-        if (!out.success) return UI.dialog({ message: out.error || 'Unable to remove TrustME. Try again.' });
         sessionStorage.setItem('tm_later', '1');
         const done = TrustMEUI.screen();
         done.x.onclick = home;
