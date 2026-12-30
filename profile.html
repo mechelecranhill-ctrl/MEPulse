@@ -154,30 +154,34 @@ async function paint() {
 }
 
 // popup: 1 Accept, 2 6-Digit PIN, 3 Scan
-let pinValue = '', busy = false, run = 0, verified = '', timer;
+let pinValue = '', busy = false, run = 0, verified = '', pinTimer;
 const scanSvg = $('scanIcon').innerHTML;
-// 5 kali salah: kunci sementara macam PIN telefon (1, 5, 15, 15, 60 minit)
-const lockKey = 'pin_lock:' + user;
-const lock = () => { try { return JSON.parse(localStorage.getItem(lockKey)) || { n: 0, until: 0 }; } catch (_) { return { n: 0, until: 0 }; } };
-const locked = () => lock().until > Date.now();
-function countdown() {
-    clearInterval(timer);
-    const draw = () => {
-        const left = Math.ceil((lock().until - Date.now()) / 1000), off = left > 0;
-        document.querySelectorAll('.pad [data-k]').forEach(b => b.disabled = off);
-        if (!off) { clearInterval(timer); $('pinErr').textContent = ''; return; }
-        $('pinErr').textContent = `Too many attempts. Try again in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-    };
-    timer = setInterval(draw, 1000);
-    draw();
-}
 function wrongPin(message) {
-    const n = lock().n + 1, wait = n < 5 ? 0 : [1, 5, 15, 15, 60][Math.min(n - 5, 4)];
-    localStorage.setItem(lockKey, JSON.stringify({ n, until: Date.now() + wait * 60000 }));
+    clearInterval(pinTimer);
+    // kunci sementara dari server: kira detik, keypad dimatikan
+    const t = /(\d+):(\d\d)/.exec(message || '');
+    if (t) {
+        const until = Date.now() + (Number(t[1]) * 60 + Number(t[2])) * 1000;
+        const tick = () => {
+            const left = Math.ceil((until - Date.now()) / 1000);
+            document.querySelectorAll('.pad [data-k]').forEach(b => b.disabled = left > 0);
+            $('pinErr').textContent = left > 0 ? `Too many attempts. Try again in ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : '';
+            if (left <= 0) clearInterval(pinTimer);
+        };
+        pinValue = ''; dots();
+        pinTimer = setInterval(tick, 1000);
+        return tick();
+    }
+    // server sudah kunci passcode: jangan janji cuba semula
+    if (/locked/i.test(message || '')) {
+        pinValue = ''; dots();
+        document.querySelectorAll('.pad [data-k]').forEach(b => b.disabled = true);
+        $('pinErr').textContent = message;
+        return;
+    }
     pinValue = ''; dots();
     $('dots').classList.remove('shake'); void $('dots').offsetWidth; $('dots').classList.add('shake');
-    if (wait) return countdown();
-    $('pinErr').textContent = `${message || 'Wrong PIN.'} ${5 - n} ${5 - n === 1 ? 'attempt' : 'attempts'} left.`;
+    $('pinErr').textContent = message || 'Wrong passcode';
 }
 // PIN disahkan oleh server dahulu; imbasan hanya selepas betul
 async function checkPin() {
@@ -191,7 +195,6 @@ async function checkPin() {
         if (mine !== run) return;
         busy = false;
         if (!out.success) return wrongPin(out.error);
-        localStorage.removeItem(lockKey);
         verified = pinValue;
         register();
     } catch (e) {
@@ -208,12 +211,12 @@ function step(n) {
         li.firstElementChild.textContent = i + 1 < n ? '✓' : i + 1;
     });
 }
-function openModal() { run++; busy = false; pinValue = ''; dots(); $('pinErr').textContent = ''; $('agree').checked = false; $('next').disabled = true; verified = ''; step(1); $('modal').hidden = false;
+function openModal() { clearInterval(pinTimer); run++; busy = false; pinValue = ''; dots(); $('pinErr').textContent = ''; $('agree').checked = false; $('next').disabled = true; verified = ''; step(1); $('modal').hidden = false;
     // semua langkah ikut tinggi langkah pertama
     const sheet = document.querySelector('.sheet'); sheet.style.height = ''; sheet.style.height = sheet.offsetHeight + 'px';
-    countdown();
+    document.querySelectorAll('.pad [data-k]').forEach(b => b.disabled = false);
 }
-function closeModal() { run++; clearInterval(timer); verified = ''; $('modal').hidden = true; pinValue = ''; paint(); }
+function closeModal() { run++; verified = ''; $('modal').hidden = true; pinValue = ''; paint(); }
 async function register() {
     const mine = ++run, pin = verified;
     busy = true; step(3);
@@ -237,7 +240,7 @@ async function register() {
     setTimeout(() => { if (mine !== run) return; closeModal(); toast('Biometrics enabled.'); load().catch(() => {}); }, 900);
 }
 function press(k) {
-    if (busy || locked() || $('s2').hidden || $('modal').hidden) return;
+    if (busy || document.querySelector('.pad [data-k]').disabled || $('s2').hidden || $('modal').hidden) return;
     $('pinErr').textContent = '';
     if (k === 'back') pinValue = pinValue.slice(0, -1);
     else if (pinValue.length < 6) { pinValue += k; if (pinValue.length === 6) { dots(); return checkPin(); } }
