@@ -16,7 +16,7 @@
 </head>
 <body>
 <app-sidebar></app-sidebar>
-<div class="pf">
+<div class="pf loading">
 <span class="score-pill" id="scorePill" title="Security status"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><b data-score>…</b></span>
 <aside class="who">
 <div class="avatar" id="avatar" aria-hidden="true"></div>
@@ -96,6 +96,9 @@ async function load() {
     const here = (await meDevice.load(user))?.id;
     state.devices = out.devices;
     state.here = out.devices.find(d => d.id === here && d.status === 'active');
+    // rekod dipadam di server (cth. peranti dibuang): buang rekod lama di telefon
+    const local = await meDevice.bioRecord(user);
+    if (local && out.bioIds && !out.bioIds.includes(local.id)) await meDevice.bioForget(user);
     await paint();
     $('msg').textContent = out.devices.length ? '' : 'No registered devices.';
     const slots = out.devices.map(d => {
@@ -265,7 +268,7 @@ function show() {
 addEventListener('hashchange', show);
 show();
 paint();
-load().catch(() => { $('list').replaceChildren(); $('msg').textContent = 'Unable to load. Refresh the page to try again.'; });
+load().catch(() => { $('list').replaceChildren(); $('msg').textContent = 'Unable to load. Refresh the page to try again.'; }).finally(() => document.querySelector('.pf').classList.remove('loading'));
 </script>
 </body>
 </html>
