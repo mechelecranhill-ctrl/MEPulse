@@ -22,7 +22,7 @@
 <div class="avatar" id="avatar" aria-hidden="true"></div>
 <div class="id"><h1 id="name">Profile</h1><p id="who"></p></div>
 <div class="ring-card"><div class="ring" id="ring"><b data-score>…</b></div><div><small>SECURITY SCORE</small><p id="scoreLabel">Checking…</p></div></div>
-<nav class="tabs" aria-label="Profile sections">
+<nav class="tabs" aria-label="Profile sections"><i class="ind" aria-hidden="true"></i>
 <a href="#summary" data-tab="summary"><i class="fa-solid fa-house-user" aria-hidden="true"></i>Summary</a>
 <a href="#devices" data-tab="devices"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i>My devices</a>
 <a href="#biometrics" data-tab="biometrics"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 11a3 3 0 0 1 6 0c0 2.2-.8 4.2-2.1 5.6M12 11a1.5 1.5 0 0 0-1.5 1.5c0 1.4-.4 2.7-1.1 3.7M12 11v2.2"/></svg>Biometrics</a>
@@ -58,7 +58,7 @@
 </div>
 <div class="modal" id="modal" hidden><div class="sheet" role="dialog" aria-modal="true" aria-label="Enable biometrics">
 <div class="mhead"><button type="button" id="mBack" aria-label="Close"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button><span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Trust<em>ME</em></span><i class="dot"></i></div>
-<ol class="stepper"><li><b>1</b>Accept</li><li><b>2</b>6-Digit PIN</li><li><b>3</b>Scan</li></ol>
+<ol class="stepper"><i class="ind" aria-hidden="true"></i><li><b>1</b>Accept</li><li><b>2</b>6-Digit PIN</li><li><b>3</b>Scan</li></ol>
 <section id="s1"><span class="hero"><svg class="bi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M16 4h2a2 2 0 0 1 2 2v2M16 20h2a2 2 0 0 0 2-2v-2M9 11a3 3 0 0 1 6 0c0 2.2-.8 4.2-2.1 5.6M12 11a1.5 1.5 0 0 0-1.5 1.5c0 1.4-.4 2.7-1.1 3.7M12 11v2.2"/></svg></span><h2>Enable Biometrics</h2><p>Sign in and approve TrustME transactions faster with your device's biometrics (Face ID / Fingerprint).</p>
 <ul><li><span><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><div><strong>Fast &amp; Easy</strong><small>Approve instantly without typing your 6-digit PIN every time.</small></div></li><li><span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i></span><div><strong>Secure &amp; Encrypted</strong><small>Works automatically with your device's built-in security.</small></div></li><li><span><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i></span><div><strong>Stored on Your Device Only</strong><small>Your biometric data stays private and is never sent to our server.</small></div></li></ul>
 <label class="agree"><input type="checkbox" id="agree"><span>I agree to enable biometric login on this device and consent to using its Face ID / fingerprint check to verify me.</span></label>
@@ -151,6 +151,7 @@ async function paint() {
     set('rowPin', !known ? '—' : pin ? '✓ Active' : 'Not set', pin);
     set('rowBio', bio ? '✓ Active' : 'Not set', bio);
     set('bioState', bio ? 'Active: protected by 6-digit PIN' : '', bio);
+    if (!$('bioToggle').disabled && $('bioToggle').checked !== bio) knob(bio);
     $('bioToggle').checked = bio; $('bioToggle').disabled = false;
     $('bioIcon').classList.toggle('ok', bio);
     $('tl2').textContent = bio ? '✓' : '2';
@@ -215,6 +216,7 @@ function step(n) {
         li.className = i + 1 < n ? 'done' : i + 1 === n ? 'on' : '';
         li.firstElementChild.textContent = i + 1 < n ? '✓' : i + 1;
     });
+    requestAnimationFrame(() => glide(document.querySelector('.stepper .ind'), document.querySelectorAll('.stepper b')[n - 1]));
 }
 function openModal() { clearInterval(pinTimer); run++; busy = false; pinValue = ''; dots(); $('pinErr').textContent = ''; $('agree').checked = false; $('next').disabled = true; verified = ''; step(1); $('modal').hidden = false;
     // semua langkah ikut tinggi langkah pertama
@@ -271,7 +273,64 @@ function show() {
     const tab = ['#devices', '#biometrics'].includes(location.hash) ? location.hash.slice(1) : 'summary';
     for (const v of ['summary', 'devices', 'biometrics']) $('view-' + v).hidden = v !== tab;
     document.querySelectorAll('[data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
+    tabGlide();
 }
+// squishy masa bergerak (memanjang) dan masa berhenti (penyet, lantun)
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function glide(ind, target) {
+    if (!target.offsetWidth) return;
+    const box = (x, y, w, h) => ({ left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    const x = target.offsetLeft, y = target.offsetTop, w = target.offsetWidth, h = target.offsetHeight;
+    const a = { x: ind.offsetLeft, y: ind.offsetTop, w: ind.offsetWidth, h: ind.offsetHeight };
+    ind.getAnimations().forEach(n => n.cancel());
+    Object.assign(ind.style, box(x, y, w, h));
+    const dx = x - a.x, dy = y - a.y;
+    if (!a.w || calm() || (!dx && !dy)) return;
+    const flat = Math.abs(dx) >= Math.abs(dy), dir = Math.sign(flat ? dx : dy);
+    // s = perubahan panjang ikut arah gerak; tepi depan kekal pada sasaran
+    const shape = s => {
+        const len = (flat ? w : h) * (1 + s), side = (flat ? h : w) * (1 - s * .6);
+        const along = (flat ? x : y) + (dir > 0 ? (flat ? w : h) - len : 0);
+        const across = (flat ? y : x) + ((flat ? h : w) - side) / 2;
+        return flat ? box(along, across, len, side) : box(across, along, side, len);
+    };
+    const mid = box(Math.min(a.x, x) + Math.abs(dx) * .15, Math.min(a.y, y) + Math.abs(dy) * .15,
+        w + Math.abs(dx) * .7, h + Math.abs(dy) * .7);
+    if (flat) { mid.height = h * .78 + 'px'; mid.top = y + h * .11 + 'px'; }
+    else { mid.width = w * .86 + 'px'; mid.left = x + w * .07 + 'px'; }
+    ind.animate([box(a.x, a.y, a.w, a.h), { ...mid, offset: .35 }, { ...shape(-.28), offset: .62 },
+        { ...shape(.12), offset: .8 }, { ...shape(-.04), offset: .91 }, box(x, y, w, h)], { duration: 600, easing: 'ease-in-out' });
+}
+const tabGlide = () => glide(document.querySelector('.tabs .ind'), document.querySelector('.tabs a[aria-current]'));
+addEventListener('resize', tabGlide);
+// bulatan toggle: memanjang semasa bergerak, penyet bila sampai
+function knob(on) {
+    if (calm()) return;
+    const at = (x, w, h, offset) => ({ transform: `translateX(${x}px)`, width: w + 'px', height: h + 'px', top: (28 - h) / 2 + 'px', offset });
+    const f = on ? [at(0, 20, 20), at(5, 32, 18, .35), at(24, 16, 23, .62), at(17, 23, 19, .8), at(20, 20, 20)]
+        : [at(20, 20, 20), at(3, 32, 18, .35), at(0, 16, 23, .62), at(0, 23, 19, .8), at(0, 20, 20)];
+    $('bioToggle').nextElementSibling.animate(f, { duration: 600, easing: 'ease-in-out', pseudoElement: '::before' });
+}
+
+// squishy: penyet masa ditekan, melantun bila dilepaskan
+let pressed = null;
+addEventListener('pointerdown', e => {
+    const el = e.target.closest('.tabs a, .stepper li');
+    if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    el.getAnimations().forEach(x => x.cancel());
+    pressed = { el, down: el.animate({ scale: '1.12 0.82' }, { duration: 110, easing: 'ease-out', fill: 'forwards' }) };
+});
+function release() {
+    if (!pressed) return;
+    const { el, down } = pressed;
+    pressed = null;
+    down.finished.then(() => {
+        down.cancel();
+        el.animate({ scale: ['1.12 0.82', '0.9 1.12', '1.05 0.95', '0.98 1.02', '1 1'] }, { duration: 450, easing: 'ease-out' });
+    }).catch(() => {});
+}
+addEventListener('pointerup', release);
+addEventListener('pointercancel', release);
 addEventListener('hashchange', show);
 show();
 paint();
