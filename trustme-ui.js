@@ -66,9 +66,9 @@
         return { ol, set };
     }
     // kad popup untuk skrin consent, tandatangan dan initial
-    const sheetCss = `#tm.sh{--bg:#fff;--card:#f9fafc;--soft:#eef0f6;--fg:#1f2340;--mut:#5d6077;--line:#e2e8f0;--acc:#4f46e5;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);align-items:flex-end}html #tm.sh .in{width:100%;max-width:380px;height:min(700px,94dvh);border:0;border-radius:24px 24px 0 0;background:#fff;animation:tmpop .22s ease-out}@keyframes tmpop{from{opacity:0;translate:0 14px}}@media(min-width:600px){#tm.sh{align-items:center}html #tm.sh .in{border-radius:24px}}#tm.sh header{border:0;padding:14px 20px 4px}#tm.sh .step,#tm.sh .bar,#tm.sh .logo small{display:none}#tm.sh .x{background:#e2e8f0}#tm.sh .logo{font-size:14px}#tm.sh .logo i{width:20px;height:20px;border-radius:6px}#tm.sh h2{font-family:Inter,system-ui,sans-serif}#tm.sh .ico{width:76px;height:76px;border-radius:50%;background:#fff;border:1px solid #c7d2fe;box-shadow:0 10px 24px rgba(79,70,229,.15);font-size:32px}html #tm.sh .mid .card p{max-width:none;margin:8px 0 0}html #tm.sh .card{line-height:1.6}#tm.sh button.ghost{background:none;color:var(--mut)}`;
+    const sheetCss = `#tm.sh{--bg:#fff;--card:#f9fafc;--soft:#eef0f6;--fg:#1f2340;--mut:#5d6077;--line:#e2e8f0;--acc:#4f46e5;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);align-items:flex-end}html #tm.sh .in{width:100%;max-width:380px;height:min(620px,94dvh);border:0;border-radius:24px;background:#fff;zoom:1;animation:tmpop .22s ease-out}@keyframes tmpop{from{opacity:0;translate:0 14px}}@media(min-width:600px){#tm.sh{align-items:center}html #tm.sh .in{border-radius:24px}}#tm.sh header{border:0;padding:14px 20px 4px}#tm.sh .step,#tm.sh .bar,#tm.sh .logo small{display:none}#tm.sh .x{background:#e2e8f0}#tm.sh .logo{font-size:16px;gap:4px}#tm.sh .logo i{width:18px;height:18px;background:none;color:#1f2340}#tm.sh .logo i svg{width:100%;height:100%}#tm.sh h2{font-family:Fraunces,Georgia,serif;font-weight:700}#tm.sh .ico{width:76px;height:76px;border-radius:50%;background:#fff;border:1px solid #c7d2fe;box-shadow:0 10px 24px rgba(79,70,229,.15);font-size:32px;color:#4f46e5}#tm.sh .ico svg{width:36px;height:36px}html #tm.sh .mid .card p{max-width:none;margin:8px 0 0}html #tm.sh .card{line-height:1.6}#tm.sh button.ghost{background:none;color:var(--mut)}`;
     // gaya sama untuk halaman aktivasi (iframe tm-activate.html)
-    const frameCss = `html,body{background:transparent!important}body{background:rgba(15,23,42,.45)!important;display:flex!important;align-items:flex-end!important;justify-content:center;color:#1f2340}html body>div#tmSheet.relative.sheetx{width:100%!important;max-width:380px!important;height:min(700px,94dvh)!important;max-height:94dvh!important;flex:none;zoom:1;overflow:hidden;background:#fff;border:0;border-radius:24px 24px 0 0}@media(min-width:600px){body{align-items:center!important}html body>div#tmSheet.relative.sheetx{border-radius:24px}}#tmSheet header{border:0;padding:14px 20px 4px}#tmSheet header>div:first-child{margin:0}#tmSheet .step-panel{height:auto!important;min-height:100%!important}#tmSheet #step1:not(.hidden){display:flex!important;padding:20px}#tmSheet #step1>div:first-child{display:block}#tmSheet #step1>div:first-child>*+*{margin-top:12px!important}#tmSheet #step1 h2{font-size:20px}`;
+    const frameCss = `html,body{background:transparent!important}body{background:rgba(15,23,42,.45)!important;display:flex!important;align-items:flex-end!important;justify-content:center;color:#1f2340}html body>div#tmSheet.relative.sheetx{width:100%!important;max-width:380px!important;height:min(700px,94dvh)!important;max-height:94dvh!important;flex:none;zoom:1;overflow:hidden;background:#fff;border:0;border-radius:24px}#tmSheet h2{font-family:Fraunces,Georgia,serif;font-weight:700}#tmSheet header span.font-extrabold{font-size:16px}#tmSheet header .w-6.h-6{background:none;color:#1f2340;box-shadow:none}@media(min-width:600px){body{align-items:center!important}html body>div#tmSheet.relative.sheetx{border-radius:24px}}#tmSheet header{border:0;padding:14px 20px 4px}#tmSheet header>div:first-child{margin:0}#tmSheet .step-panel{height:auto!important;min-height:100%!important}#tmSheet #step1:not(.hidden){display:flex!important;padding:20px}#tmSheet #step1>div:first-child{display:block}#tmSheet #step1>div:first-child>*+*{margin-top:12px!important}#tmSheet #step1 h2{font-size:20px}`;
     function shell(over) {
         if (!over) document.getElementById("tm")?.remove(); // over: popup di atas page yang sedia ada
         const root = el(`<style>${css}${tickCss}${stepCss}${sheetCss}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
@@ -138,7 +138,9 @@
             d.documentElement.classList.remove("dark");
             const style = d.createElement("style");
             style.textContent = stepCss + frameCss;
-            d.head.append(style);
+            const fonts = d.createElement("link");
+            fonts.rel = "stylesheet"; fonts.href = "fonts/fonts.css";
+            d.head.append(fonts, style);
             const sheet = q("header").parentElement;
             sheet.id = "tmSheet"; sheet.classList.add("sheetx");
             steps = stepper(d, ["Start", "Code", "PIN"]);
@@ -440,6 +442,7 @@
         const dot = document.createElement("i");
         dot.className = "tmdot";
         view.q("header").append(dot);
+        const pen = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M14.5 4.5l3 3L8 17l-4 1 1-4z"/></svg>`;
         const kinds = ["signature", "initial"];
         const steps = stepper(document, ["Consent", "Signature", "Initial"]);
         view.q("header").after(steps.ol);
@@ -450,14 +453,14 @@
         (async () => {
         if (!need.consented) {
             steps.set(1);
-            const agreed = await new Promise(done => view.show(`<div class="ico">✍️</div><h2>Consent to use your signature</h2><div class="card">Your <b>initial</b> stamps Blue Forms you submit. Your <b>signature</b> stamps documents you approve.<p style="margin-top:8px">Both are stored in the M&amp;E Connect database and shown on related documents. A TrustME stamp counts as your action, so protect your PIN. To withdraw consent, contact the admin.</p></div>`,
+            const agreed = await new Promise(done => view.show(`<div class="ico">${pen}</div><h2>Consent to use your signature</h2><div class="card">Your <b>initial</b> stamps Blue Forms you submit. Your <b>signature</b> stamps documents you approve.<p style="margin-top:8px">Both are stored in the M&amp;E Connect database and shown on related documents. A TrustME stamp counts as your action, so protect your PIN. To withdraw consent, contact the admin.</p></div>`,
                 [["I agree", () => done(true)], ["I do not agree", () => done(false), "ghost"]]));
             if (!agreed || !(await meDevice.post(api, "consent", {})).success) { later(); return; }
         }
         for (const kind of missing) {
             steps.set(kinds.indexOf(kind) + 2);
             await new Promise(done => {
-                view.show(`<div class="ico">✍️</div><h2>Upload your ${kind}</h2><p>JPG or PNG, max 500 KB.</p><div class="card"><input type="file" accept="image/png,image/jpeg" aria-label="${kind} file"><div style="display:flex;gap:10px;margin-top:12px">${sigBox("old", "Current " + kind)}${sigBox("new", "New preview")}</div></div><div class="err"></div>`,
+                view.show(`<div class="ico">${pen}</div><h2>Upload your ${kind}</h2><p>JPG or PNG, max 500 KB.</p><div class="card"><input type="file" accept="image/png,image/jpeg" aria-label="${kind} file"><div style="display:flex;gap:10px;margin-top:12px">${sigBox("old", "Current " + kind)}${sigBox("new", "New preview")}</div></div><div class="err"></div>`,
                     [["Save and continue", save], [change ? "Cancel" : "Later", later, "ghost"]]);
                 let data = "";
                 sigShow(view, "old", rows[0]?.[kind]);
