@@ -40,12 +40,19 @@ async function start() {
     }
     sessionStorage.removeItem('tm_later');
     const { view } = await TrustMEUI.activate({
-        otpOnly: true,
+        // peranti berdaftar sudah ada PIN (dicipta semasa daftar), jadi langkah 3 minta PIN itu
+        existing: true,
+        ownPin: true,
         needTac: !isAdmin,
         onClose: home,
         before: () => TrustMEUI.onboard(API),
         sendTac: () => meDevice.post(API, 'tac', {}),
-        submit: async (pin, tac) => meDevice.post(API, 'activate', { tac, ...await meDevice.proof(dev) })
+        submit: async (pin, tac) => {
+            const check = await meDevice.post(API, 'quick', { pin, ...await meDevice.proof(dev) }).catch(() => ({ error: 'Unable to check your PIN. Try again.' }));
+            if (!check.success) return { error: check.error || 'Wrong PIN' };
+            if (check.token) localStorage.setItem('me_token', check.token);
+            return meDevice.post(API, 'activate', { tac, ...await meDevice.proof(dev) });
+        }
     });
     TrustMEUI.result(view, 'ok', 'TrustME is active', '', 'Done', active);
 }

@@ -34,9 +34,44 @@
     const device = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android phone" : /Mac/.test(navigator.userAgent) ? "Mac" : "Computer";
     // tick berjaya sama gaya dengan page Profile
     const tickCss = "#tm .ico.ok{width:80px;height:80px;border-radius:50%;background:#ecfdf5;color:#059669;border:2px solid #6ee7b7;box-shadow:0 0 0 8px rgba(16,185,129,.2);animation:tickpop .5s cubic-bezier(.34,1.56,.64,1)}@keyframes tickpop{from{scale:.5;opacity:0}}@media(prefers-reduced-motion:reduce){#tm .ico.ok{animation:none}}";
+    // tema popup Profile: stepper dengan penunjuk squishy
+    const stepCss = `.tmsteps{position:relative;display:flex;justify-content:center;align-items:center;gap:6px;list-style:none;padding:0;margin:6px 0 4px;font:500 11px/1.5 Inter,system-ui,sans-serif;color:#64748b;flex:none}.tmsteps li{display:flex;align-items:center;gap:5px;cursor:default;user-select:none;-webkit-tap-highlight-color:transparent}.tmsteps li+li::before{content:"";width:18px;height:2px;background:#d9dbe8}.tmsteps b{position:relative;z-index:1;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#eef0f6}.tmsteps .on{color:#1f2340;font-weight:700}.tmsteps .on b{background:transparent;color:#fff}.tmsteps .done{color:#047857}.tmsteps .done b{background:#10b981;color:#fff}.tmsteps .ind{position:absolute;left:0;top:0;width:0;height:0;border-radius:99px;background:#4f46e5;pointer-events:none}.tmsteps li{position:static;padding:0;font-size:11px}.tmsteps li::before{all:unset}.tmsteps li+li::before{content:"";width:18px;height:2px;background:#d9dbe8}.tmsteps li::after{content:none!important}.tmdot{width:8px;height:8px;margin:0 12px;border-radius:50%;background:#10b981}`;
+    const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // sama seperti Profile: memanjang masa bergerak, penyet dan lantun bila sampai
+    function glide(ind, to) {
+        if (!to || !to.offsetWidth) return;
+        const x = to.offsetLeft, y = to.offsetTop, w = to.offsetWidth, h = to.offsetHeight, a = ind.offsetLeft, had = ind.offsetWidth;
+        const box = (l, wd, ht) => ({ left: l + "px", width: wd + "px", top: y + (h - ht) / 2 + "px", height: ht + "px" });
+        ind.getAnimations().forEach(n => n.cancel());
+        Object.assign(ind.style, box(x, w, h));
+        if (!had || a === x || calm()) return;
+        const dx = x - a, shape = s => box(x + (dx > 0 ? -w * s : 0), w * (1 + s), h * (1 - s * .6));
+        ind.animate([box(a, had, h), { ...box(Math.min(a, x) + Math.abs(dx) * .15, w + Math.abs(dx) * .7, h * .78), offset: .35 },
+            { ...shape(-.28), offset: .62 }, { ...shape(.12), offset: .8 }, { ...shape(-.04), offset: .91 }, box(x, w, h)], { duration: 600, easing: "ease-in-out" });
+    }
+    function stepper(doc, labels) {
+        const ol = doc.createElement("ol");
+        ol.className = "tmsteps";
+        ol.innerHTML = '<i class="ind" aria-hidden="true"></i>' + labels.map((t, i) => `<li><b>${i + 1}</b>${t}</li>`).join("");
+        ol.querySelectorAll("li").forEach(li => li.onpointerdown = () => calm() || li.animate({ scale: ["1 1", "1.12 0.82", "0.9 1.12", "1.05 0.95", "1 1"] }, { duration: 500, easing: "ease-out" }));
+        const set = n => {
+            ol.querySelectorAll("li").forEach((li, i) => {
+                li.className = i + 1 < n ? "done" : i + 1 === n ? "on" : "";
+                li.firstElementChild.textContent = i + 1 < n ? "✓" : i + 1;
+            });
+            const ind = ol.querySelector(".ind"), on = ol.querySelector(".on b");
+            ind.hidden = !on;
+            requestAnimationFrame(() => glide(ind, on));
+        };
+        return { ol, set };
+    }
+    // kad popup untuk skrin consent, tandatangan dan initial
+    const sheetCss = `#tm.sh{--bg:#fff;--card:#f9fafc;--soft:#eef0f6;--fg:#1f2340;--mut:#5d6077;--line:#e2e8f0;--acc:#4f46e5;background:rgba(15,23,42,.45);backdrop-filter:blur(2px);align-items:flex-end}html #tm.sh .in{width:100%;max-width:380px;height:min(700px,94dvh);border:0;border-radius:24px 24px 0 0;background:#fff;animation:tmpop .22s ease-out}@keyframes tmpop{from{opacity:0;translate:0 14px}}@media(min-width:600px){#tm.sh{align-items:center}html #tm.sh .in{border-radius:24px}}#tm.sh header{border:0;padding:14px 20px 4px}#tm.sh .step,#tm.sh .bar,#tm.sh .logo small{display:none}#tm.sh .x{background:#e2e8f0}#tm.sh .logo{font-size:14px}#tm.sh .logo i{width:20px;height:20px;border-radius:6px}#tm.sh h2{font-family:Inter,system-ui,sans-serif}#tm.sh .ico{width:76px;height:76px;border-radius:50%;background:#fff;border:1px solid #c7d2fe;box-shadow:0 10px 24px rgba(79,70,229,.15);font-size:32px}html #tm.sh .mid .card p{max-width:none;margin:8px 0 0}html #tm.sh .card{line-height:1.6}#tm.sh button.ghost{background:none;color:var(--mut)}`;
+    // gaya sama untuk halaman aktivasi (iframe tm-activate.html)
+    const frameCss = `html,body{background:transparent!important}body{background:rgba(15,23,42,.45)!important;display:flex!important;align-items:flex-end!important;justify-content:center;color:#1f2340}html body>div#tmSheet.relative.sheetx{width:100%!important;max-width:380px!important;height:min(700px,94dvh)!important;max-height:94dvh!important;flex:none;zoom:1;overflow:hidden;background:#fff;border:0;border-radius:24px 24px 0 0}@media(min-width:600px){body{align-items:center!important}html body>div#tmSheet.relative.sheetx{border-radius:24px}}#tmSheet header{border:0;padding:14px 20px 4px}#tmSheet header>div:first-child{margin:0}#tmSheet .step-panel{height:auto!important;min-height:100%!important}#tmSheet #step1:not(.hidden){display:flex!important;padding:20px}#tmSheet #step1>div:first-child{display:block}#tmSheet #step1>div:first-child>*+*{margin-top:12px!important}#tmSheet #step1 h2{font-size:20px}`;
     function shell() {
         document.getElementById("tm")?.remove();
-        const root = el(`<style>${css}${tickCss}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
+        const root = el(`<style>${css}${tickCss}${stepCss}${sheetCss}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
         root.id = "tm";
         root.setAttribute("role", "dialog");
         document.body.appendChild(root);
@@ -95,14 +130,31 @@
     const shake = e => { e.classList.remove("animate-shake"); void e.offsetWidth; e.classList.add("animate-shake"); };
     const say = (e, text) => { e.textContent = text; e.classList.toggle("opacity-0", !text); e.classList.toggle("opacity-100", !!text); };
     // steps: intro, TAC (if needed), create + confirm PIN, result
-    async function activate({ existing, passcode, otpOnly, before, needTac, canLose, sendTac, submit, onClose = () => location.reload() }) {
+    async function activate({ existing, passcode, otpOnly, ownPin, before, needTac, canLose, sendTac, submit, onClose = () => location.reload() }) {
         const { f, d, q } = await frame("tm-activate.html");
         const all = s => [...d.querySelectorAll(s)];
+        let steps;
+        if (!passcode) {
+            d.documentElement.classList.remove("dark");
+            const style = d.createElement("style");
+            style.textContent = stepCss + frameCss;
+            d.head.append(style);
+            const sheet = q("header").parentElement;
+            sheet.id = "tmSheet"; sheet.classList.add("sheetx");
+            steps = stepper(d, ["Start", "Code", "PIN"]);
+            q("header").append(steps.ol);
+            hide(q("#progressBar").parentElement);
+            const dot = d.createElement("i");
+            dot.className = "tmdot";
+            q("#stepBadge").after(dot);
+            hide(q("#stepBadge"));
+        }
         const go = n => {
             for (let i = 1; i <= 4; i++) q("#step" + i).classList.toggle("hidden", i !== n);
             q("#stepBadge").textContent = `${n}/4`;
             q("#progressBar").style.width = n * 25 + "%";
             q("#backBtn").classList.remove("opacity-0", "pointer-events-none");
+            steps?.set(n);
             if (n === 4) q("#backBtn").classList.add("opacity-0", "pointer-events-none");
         };
         q("#backBtn").onclick = () => { f.remove(); onClose(); };
@@ -241,7 +293,8 @@
                 }
                 let pin;
                 if (!otpOnly && existing && !lost) {
-                    pin = await askPin("Enter Your Passcode", "Use the same 6-digit passcode as your other device.", error);
+                    pin = ownPin ? await askPin("Enter Your PIN", "Enter your 6-digit PIN to activate TrustME.", error)
+                        : await askPin("Enter Your Passcode", "Use the same 6-digit passcode as your other device.", error);
                     if (mine !== run) return;
                 } else if (!otpOnly) {
                     pin = await askPin("Set Up 6-Digit Passcode", "Use it to log in quickly and approve transactions on this device.", error);
@@ -381,17 +434,28 @@
         const missing = ["signature", "initial"].filter(k => need[k] && (change || !rows[0]?.[k]));
         if (need.consented && !missing.length) return true;
         const view = shell();
+        view.root.className = "sh";
+        view.x.textContent = "‹";
+        view.x.style.fontSize = "20px";
+        const dot = document.createElement("i");
+        dot.className = "tmdot";
+        view.q("header").append(dot);
+        const kinds = ["signature", "initial"];
+        const steps = stepper(document, ["Consent", "Signature", "Initial"]);
+        view.q("header").after(steps.ol);
         let skip;
         const skipped = new Promise(done => skip = done);
         const later = () => { sessionStorage.setItem("tm_later", "1"); view.close(); skip(false); };
         view.x.onclick = later;
         (async () => {
         if (!need.consented) {
+            steps.set(1);
             const agreed = await new Promise(done => view.show(`<div class="ico">✍️</div><h2>Consent to use your signature</h2><div class="card">Your <b>initial</b> stamps Blue Forms you submit. Your <b>signature</b> stamps documents you approve.<p style="margin-top:8px">Both are stored in the M&amp;E Connect database and shown on related documents. A TrustME stamp counts as your action, so protect your PIN. To withdraw consent, contact the admin.</p></div>`,
                 [["I agree", () => done(true)], ["I do not agree", () => done(false), "ghost"]]));
             if (!agreed || !(await meDevice.post(api, "consent", {})).success) { later(); return; }
         }
         for (const kind of missing) {
+            steps.set(kinds.indexOf(kind) + 2);
             await new Promise(done => {
                 view.show(`<div class="ico">✍️</div><h2>Upload your ${kind}</h2><p>JPG or PNG, max 500 KB.</p><div class="card"><input type="file" accept="image/png,image/jpeg" aria-label="${kind} file"><div style="display:flex;gap:10px;margin-top:12px">${sigBox("old", "Current " + kind)}${sigBox("new", "New preview")}</div></div><div class="err"></div>`,
                     [["Save and continue", save], ["Later", later, "ghost"]]);
@@ -415,6 +479,7 @@
                 }
             });
         }
+        steps.set(4);
         result(view, "ok", "All set!", "Your signature details are saved.", "Continue", () => { view.close(); skip(true); });
         })();
         return skipped;

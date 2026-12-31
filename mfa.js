@@ -143,7 +143,6 @@
                 <button type="button" data-ok style="${btn};background:#1E1B4B;color:#fff">Confirm with PIN</button>
                 <button type="button" data-bio hidden style="${btn};background:#F5B301;color:#17163a">Confirm with biometrics</button>
                 <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Approve on phone</button>
-                <a href="trustme.html" style="display:block;margin-top:12px;font-size:13px">Set up TrustME</a>
                 <button type="button" data-no style="${btn};background:none;color:#666">Cancel</button></div>`;
             document.body.appendChild(box);
             box.querySelector("[data-what]").textContent = ask.summary;
