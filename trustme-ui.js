@@ -32,9 +32,11 @@
     const el = (html) => { const d = document.createElement("div"); d.innerHTML = html; return d; };
     const safe = t => String(t).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
     const device = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? "Android phone" : /Mac/.test(navigator.userAgent) ? "Mac" : "Computer";
+    // tick berjaya sama gaya dengan page Profile
+    const tickCss = "#tm .ico.ok{width:80px;height:80px;border-radius:50%;background:#ecfdf5;color:#059669;border:2px solid #6ee7b7;box-shadow:0 0 0 8px rgba(16,185,129,.2);animation:tickpop .5s cubic-bezier(.34,1.56,.64,1)}@keyframes tickpop{from{scale:.5;opacity:0}}@media(prefers-reduced-motion:reduce){#tm .ico.ok{animation:none}}";
     function shell() {
         document.getElementById("tm")?.remove();
-        const root = el(`<style>${css}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
+        const root = el(`<style>${css}${tickCss}</style><div class="in"><header><div class="logo"><i><svg width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"> <path stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/> <path stroke-linecap="round" stroke-linejoin="round" d="m9 12 2 2 4-4"/> </svg></i><span>Trust<em>ME</em><small>✓ Protected &amp; encrypted</small></span></div><span class="step"></span><button class="x" aria-label="Close">✕</button></header><div class="bar"><i></i></div><div class="mid"></div><div class="foot"></div></div>`);
         root.id = "tm";
         root.setAttribute("role", "dialog");
         document.body.appendChild(root);

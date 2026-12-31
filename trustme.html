@@ -55,17 +55,15 @@ function active() {
     view.x.onclick = home;
     const change = async () => { sessionStorage.removeItem('tm_later'); view.close(); await TrustMEUI.onboard(API, true); active(); };
     const remove = async () => {
-        if (!await UI.confirm('Remove TrustME from this device? You will need to activate it again to confirm transactions here.', { confirmText: 'Continue', danger: true })) return;
-        const password = await UI.dialog({ message: 'Enter your password to remove TrustME.', input: 'password', cancelText: 'Cancel', confirmText: 'Remove', validate: async value => {
-            const out = await meDevice.post(API, 'trustme-off', { id: (await meDevice.load(user)).id, password: value }).catch(() => ({}));
-            return out.success ? '' : out.error || 'Unable to remove TrustME. Try again.';
-        } });
-        if (!password) return;
+        // server minta kelulusan: api-auth buka popup TrustME, kemudian ulang permintaan
+        const out = await meDevice.post(API, 'trustme-off', { id: (await meDevice.load(user)).id }).catch(() => ({ error: 'Unable to remove TrustME. Try again.' }));
+        if (out.need === 'trustme') return; // dibatalkan
+        if (!out.success) return UI.dialog({ message: out.error || 'Unable to remove TrustME. Try again.' });
         sessionStorage.setItem('tm_later', '1');
         const done = TrustMEUI.screen();
         done.x.onclick = home;
         done.show('<div class="ico ok">✓</div><h2>TrustME removed</h2><p>This device can no longer confirm transactions.</p>',
-            [['Activate again', () => location.reload()], ['Back', home, 'ghost']]);
+            [['Activate again', () => location.reload()]]);
     };
     const mine = isAdmin ? '' : '<div class="card"><div class="label">My signature &amp; initial</div><div style="display:flex;gap:10px;margin-top:8px">' +
         TrustMEUI.sigBox('signature', 'Signature') + TrustMEUI.sigBox('initial', 'Initial') + '</div></div>';
@@ -73,7 +71,6 @@ function active() {
         '<div class="card" style="text-align:center"><div class="label">Trust TAC</div><div class="big" id="tac" style="letter-spacing:.3em;font-size:32px">------</div><p id="tacLeft">Preview only, not used for verification yet.</p><button type="button" id="tacNew">Generate TAC</button></div>' + mine, [
         ['Approve requests', () => location.href = 'approve.html'],
         ...(isAdmin ? [] : [['Change signature / initial', change, 'ghost']]),
-        ['Back', home, 'ghost'],
         ['Remove TrustME from this device', remove, 'no']
     ]);
     if (!isAdmin) fetch(`${API}/rest/v1/staff?id=eq.${encodeURIComponent(localStorage.getItem('staff_id'))}&select=signature,initial`, { cache: 'no-store' })
