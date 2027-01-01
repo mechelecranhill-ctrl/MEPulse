@@ -129,12 +129,30 @@
     var p=real.apply(this,arguments);p.then(done,done);return p;
   };
   function loadingText(e){return [].some.call(e.childNodes,function(n){return n.nodeType===3&&re.test(n.textContent)})}
-  function empty(e){return !e.children.length&&!e.textContent.trim()&&!/toast/i.test(e.id)}
+  function empty(e){return ![].some.call(e.children,function(n){return !n.classList.contains('ui-gen')})&&!e.textContent.trim()&&!/toast/i.test(e.id)}
+  function el(tag,cls){var n=document.createElement(tag);n.className=cls;return n}
+  /* kad ikut gaya profile: petak ikon, dua baris, butang */
+  function fill(e){
+    var table=e.tagName==='TBODY',head=table&&e.parentNode.tHead,cols=(head&&head.rows[0]&&head.rows[0].cells.length)||3;
+    for(var i=0;i<(table?4:3);i++){
+      var x=el(table?'tr':'span','ui-gen '+(table?'ui-gen-row':'ui-gen-card'));x.setAttribute('aria-hidden','true');
+      for(var j=0;j<(table?cols:4);j++){
+        var b=el('span','ui-bone');
+        if(table){var td=el('td','');td.appendChild(b);x.appendChild(td)}else x.appendChild(b);
+      }
+      e.appendChild(x);
+    }
+  }
   function scan(){
     if(!document.body)return;
     document.querySelectorAll('body *').forEach(function(e){
-      if(/^(SCRIPT|STYLE|BUTTON|OPTION|SELECT)$/.test(e.tagName))return;
-      var on=loadingText(e)||(pending>0&&e.matches(box)&&empty(e));
+      if(/^(SCRIPT|STYLE|BUTTON|OPTION|SELECT)$/.test(e.tagName)||e.closest('.ui-gen'))return;
+      var text=loadingText(e),on=text||(pending>0&&e.matches(box)&&empty(e));
+      var inline=text&&/^(H[1-6]|P|SPAN|SMALL|STRONG|B|EM|LABEL|TH|A)$/.test(e.tagName);
+      var gen=e.querySelector(':scope>.ui-gen');
+      if(on&&!inline){if(!gen)fill(e)}
+      else if(gen)e.querySelectorAll(':scope>.ui-gen').forEach(function(n){n.remove()});
+      e.classList.toggle('ui-sk-text',!!inline);
       if(on!==e.classList.contains('ui-sk')){e.classList.toggle('ui-sk',on);on?e.setAttribute('aria-busy','true'):e.removeAttribute('aria-busy')}
     });
   }
