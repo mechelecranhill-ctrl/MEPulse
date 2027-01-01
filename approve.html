@@ -48,6 +48,8 @@ async function approve(dev, r) {
     busy = false;
 }
 
+const seen = new Set();
+
 async function check() {
     if (busy || document.hidden) return;
     const found = [];
@@ -62,7 +64,11 @@ async function check() {
         b.onclick = () => approve(dev, r);
         return b;
     }));
+    const next = found.find(x => !seen.has(x.r.id));
+    if (next) { seen.add(next.r.id); await approve(next.dev, next.r); check(); }
 }
+document.addEventListener('visibilitychange', check);
+navigator.serviceWorker?.addEventListener('message', check);
 check();
 setInterval(check, 4000);
 </script>

@@ -111,20 +111,25 @@
     if (!window.mePolling && !location.pathname.endsWith("approve.html")) {
         const API = "https://me-connect-api.mech-elec-ranhill.workers.dev";
         let busy = false;
-        window.mePolling = setInterval(async () => {
-            if (busy || document.hidden || !window.UI) return;
+        const watch = async () => {
+            if (busy || document.hidden) return;
             busy = true;
             try {
                 const user = localStorage.getItem("me_user") || (await window.meDevice.all())[0]?.user;
                 const dev = user && await load(user);
                 const list = dev && await post(API, "pending", await proof(dev, ":pending", true));
                 const r = Array.isArray(list) && Date.now() - (window.meAskedAt || 0) > 70000 && list.find(x => !window.meSeen?.has(x.id));
-                if (r && window.TrustMEUI) {
+                if (r) {
+                    await ui(); // muatkan popup jika page ini belum ada
                     (window.meSeen ||= new Set()).add(r.id);
                     await TrustMEUI.approve({ api: API, dev, r });
                 }
             } catch (_) { } finally { busy = false; }
-        }, 5000);
+        };
+        window.mePolling = setInterval(watch, 3000);
+        addEventListener("load", () => setTimeout(watch, 500));
+        document.addEventListener("visibilitychange", watch);
+        navigator.serviceWorker?.addEventListener("message", watch);
     }
 
     // popup sahkan transaksi; pulangkan token sekali guna, atau null jika batal
