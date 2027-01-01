@@ -558,6 +558,34 @@ function enter(result){
     window.location.href = getRedirectTarget();
 }
 
+// popup bawah untuk TAC admin; kekal terbuka jika kod salah
+function adminTac(message, check){
+    return new Promise(done => {
+        const box = document.createElement("div");
+        box.id = "adminTac";
+        box.innerHTML = `<style>#adminTac{position:fixed;inset:0;z-index:99999;display:flex;align-items:flex-end;justify-content:center;background:rgba(15,23,42,.5)}#adminTac .s{width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:24px;padding:24px 20px;text-align:center;display:flex;flex-direction:column;gap:14px}@media(min-width:600px){#adminTac{align-items:center}}#adminTac h2{margin:0;font-size:20px}#adminTac p{margin:0;font-size:13px;color:#64748b}#adminTac .c{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:8px}#adminTac .c b{height:52px;border:2px solid #e2e8f0;border-radius:12px;display:grid;place-items:center;font-size:22px}#adminTac .c b.on{border-color:#2563eb}#adminTac input{position:absolute;inset:0;width:100%;opacity:0;font-size:16px}#adminTac .m{color:#dc2626;min-height:18px}#adminTac button{border:0;border-radius:16px;padding:14px;font:700 14px inherit;background:none;color:#64748b;cursor:pointer;box-shadow:none!important}</style>
+        <div class="s" role="dialog" aria-modal="true" aria-label="Admin verification"><h2>Admin verification</h2><p></p><div class="c">${"<b></b>".repeat(6)}<input inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="6-digit code"></div><p class="m" role="status"></p><button type="button" class="r">Resend code</button><button type="button" class="x">Cancel</button></div>`;
+        document.body.appendChild(box);
+        const input = box.querySelector("input"), msg = box.querySelector(".m"), cells = [...box.querySelectorAll("b")];
+        box.querySelector("p").textContent = message;
+        const draw = () => cells.forEach((c, i) => { c.textContent = input.value[i] || ""; c.className = i === input.value.length ? "on" : ""; });
+        const close = ok => { box.remove(); done(ok); };
+        const run = async code => {
+            input.disabled = true;
+            try {
+                const error = await check(code);
+                if (!error) return close(true);
+                msg.textContent = code ? error : "A code was sent. Wait 1 minute before asking again.";
+            } catch (_) { msg.textContent = "Server Error"; }
+            input.disabled = false; input.value = ""; draw(); input.focus();
+        };
+        input.oninput = () => { input.value = input.value.replace(/\D/g, "").slice(0, 6); msg.textContent = ""; draw(); if (input.value.length === 6) run(input.value); };
+        box.querySelector(".r").onclick = () => run(undefined);
+        box.querySelector(".x").onclick = () => close(false);
+        draw(); input.focus();
+    });
+}
+
 async function login(){
     const { username: employeeId, password: pass } = getActiveInputs();
 
@@ -570,7 +598,7 @@ async function login(){
         const waiting = await meDevice.load("pending:" + employeeId);
         const current = await meDevice.load(employeeId);
         let dev = waiting || current;
-        let totp;
+        let tac;
         const send = async () => fetch(`${API_URL}/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -578,16 +606,21 @@ async function login(){
                 employee_id: employeeId,
                 password: pass,
                 forgot,
-                totp,
+                tac,
                 ...await meDevice.proof(dev)
             })
         });
 
         let res = await send();
         let result = await res.json();
-        if (result.need === "totp") {
-            totp = await UI.dialog({ title: "Admin verification", message: result.error, input: "text", cancelText: "Cancel", confirmText: "Verify" });
-            if (totp) { res = await send(); result = await res.json(); }
+        if (result.need === "tac") {
+            const done = await adminTac(result.error, async code => {
+                tac = code;
+                res = await send();
+                result = await res.json();
+                return result.need === "tac" ? result.error : null;
+            });
+            if (!done) return;
         }
         if (result.mustChange) {
             await UI.dialog({ title: "Change your password", message: result.error, confirmText: "Continue" });
