@@ -372,19 +372,133 @@
         view.x.onclick = fn;
     }
     // approval popup: details, 60 s timer, approve or reject
+    // popup bawah (gaya Profile, biru putih) untuk kelulusan
+    const txCss = `#tm.sh.tx{--acc:#2563eb}#tm.tx .spin{border-color:#dbeafe;border-top-color:#2563eb}#tm.tx .box{background:#eff6ff;border:1px solid #dbeafe;border-radius:16px;padding:12px;margin-bottom:10px}#tm.tx .rows{border:1px solid #e2e8f0;border-radius:16px;padding:2px 14px;margin-bottom:10px;font-size:12px}#tm.tx .rows div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;text-align:right}#tm.tx .rows span{color:#64748b}#tm.tx .tbar{height:4px;background:#e2e8f0;border-radius:9px}#tm.tx .tbar i{display:block;height:100%;background:#2563eb;border-radius:9px}html #tm.tx .foot button{background:#2563eb;color:#fff}html #tm.tx .foot button.ghost{background:none;color:#64748b}html #tm.tx .foot button.no{background:#fff;color:#dc2626;border:2px solid #fecaca}html #tm.tx .foot button.dev{background:#fff;color:#1f2340;border:1px solid #e2e8f0;text-align:left}html #tm.tx .foot button.dev.on{border:2px solid #2563eb;background:#eff6ff}#tm.tx .foot:has(.go){display:grid;grid-template-columns:1fr 1fr;gap:12px}`;
+    function sheet(labels) {
+        const view = shell(true);
+        view.root.className = "sh tx";
+        view.root.insertAdjacentHTML("beforeend", `<style>${txCss}</style>`);
+        view.x.textContent = "‹";
+        view.x.style.fontSize = "20px";
+        const dot = document.createElement("i");
+        dot.className = "tmdot";
+        view.q("header").append(dot);
+        view.steps = stepper(document, labels);
+        view.q("header").after(view.steps.ol);
+        view.steps.set(1);
+        return view;
+    }
+    const details = list => `<div class="rows">${list.map(([k, v]) => `<div><span>${k}</span><b>${safe(v)}</b></div>`).join("")}</div>`;
+    const banner = (label, head, sub) => `<div class="box"><div class="label">${label}</div><div class="big">${safe(head)}</div><p>${safe(sub)}</p></div>`;
+    const verifying = '<div class="spin"></div><h2>Verifying TrustME…</h2><p>Contacting the TrustME security server.</p>';
+
+    // label server: "used 2026-12-30 · Mozilla/5.0 (...)" -> "Android · Chrome (used 2026-12-30)"
+    const deviceName = label => {
+        const t = String(label || ""), pick = list => (list.find(([re]) => re.test(t)) || [])[1];
+        const os = pick([[/iPhone/, "iPhone"], [/iPad/, "iPad"], [/Android/, "Android"], [/Windows/, "Windows"], [/Macintosh/, "Mac"], [/Linux/, "Linux"]]);
+        if (!os) return t.slice(0, 40) || "Registered device";
+        const app = pick([[/Edg/, "Edge"], [/Firefox|FxiOS/, "Firefox"], [/Chrome|CriOS/, "Chrome"], [/Safari/, "Safari"]]);
+        const used = t.match(/^used (\S+)/);
+        return [os, app].filter(Boolean).join(" · ") + (used ? ` (used ${used[1]})` : "");
+    };
+
+    // peranti dipercayai: Approve now + PIN. Peranti lain: hantar ke peranti berdaftar.
+    async function confirm({ api, ask, dev: loadDev, bioRecord, bioAssert }) {
+        const dev = await loadDev().catch(() => null);
+        const mine = await meDevice.post(api, "mine", {}).catch(() => ({}));
+        const active = (mine.devices || []).filter(d => d.status === "active" && d.trustme);
+        const trusted = !!dev && active.some(d => d.id === dev.id);
+        const view = sheet(trusted ? ["Review", "PIN", "Done"] : ["Device", "Approve", "Done"]);
+        const [head, ...rest] = ask.summary.split(":");
+        const top = banner("Transaction", head, rest.join(":").trim() || "M&E Connect");
+        const info = [["Date & time", new Date().toLocaleString("en-GB")], ["Device", device()]];
+        return new Promise(resolve => {
+            let over = false, timer;
+            const close = txn => { over = true; clearTimeout(timer); view.close(); resolve(txn); };
+            const finish = (kind, title, text, txn = null) => {
+                if (over) return;
+                over = true; clearTimeout(timer);
+                if (kind === "ok") view.steps.set(4);
+                result(view, kind, title, text, "Done", () => close(txn), kind === "ok" ? info : []);
+                view.x.onclick = () => close(txn);
+            };
+            const expired = () => finish("", "Request expired", "This request expired to keep your account safe.");
+            const cancel = ["Cancel", () => close(null), "ghost"];
+            view.x.onclick = () => close(null);
+
+            const pinStep = async (error = "") => {
+                view.steps.set(2);
+                const typed = digits(view, "Enter PIN", "Enter this device’s 6-digit PIN to approve.", 6, 0, error);
+                let useBio;
+                const bio = new Promise(done => { useBio = done; });
+                if (await bioRecord().catch(() => null)) {
+                    const b = document.createElement("button");
+                    b.textContent = "Use biometrics"; b.className = "ghost"; b.onclick = () => useBio({ bio: true });
+                    view.q(".foot").append(b);
+                }
+                const got = await Promise.race([typed.then(pin => ({ pin })), bio]);
+                if (over) return;
+                try {
+                    const proofs = got.bio ? { bio: await bioAssert(api) } : { pin: got.pin };
+                    view.show(verifying);
+                    const out = await meDevice.post(api, "authorize", { tx: ask.tx, ...proofs, ...await meDevice.proof(dev) });
+                    if (over) return;
+                    out.txn ? finish("ok", "Approved!", "Your TrustME confirmation was received.", out.txn) : pinStep(out.error);
+                } catch (_) { if (!over) pinStep("Something went wrong. Try again."); }
+            };
+
+            const send = async to => {
+                view.show(verifying);
+                try {
+                    window.meAskedAt = Date.now();
+                    const req = await meDevice.post(api, "request", { tx: ask.tx, to: to.id, deviceId: dev?.id });
+                    if (over) return;
+                    if (!req.id) return finish("bad", "Not sent", req.error);
+                    clearTimeout(timer);
+                    view.steps.set(2);
+                    view.show(`<h2>Waiting for approval</h2><div class="box"><div class="label">Enter this number on your device</div><div class="big" style="font-size:56px">${safe(req.number)}</div><p>${safe(deviceName(to.label))}</p></div><div class="spin"></div>`, [cancel]);
+                    const end = Date.now() + 60000;
+                    while (!over && Date.now() < end) {
+                        await new Promise(r => setTimeout(r, 2000));
+                        const out = await meDevice.post(api, "status", { id: req.id }).catch(() => ({ waiting: true }));
+                        if (over || out.waiting) continue;
+                        if (out.txn) return finish("ok", "Approved!", "Your TrustME confirmation was received.", out.txn);
+                        if (Date.now() >= end) break;
+                        return finish("bad", "Request rejected", "Nothing was approved.");
+                    }
+                    expired();
+                } catch (_) { finish("bad", "Not sent", "Something went wrong. Try again."); }
+            };
+
+            if (trusted) {
+                view.show(`<h2>${safe(head)}?</h2>${top}${details(info)}`, [["Approve now", () => pinStep()], cancel]);
+                timer = setTimeout(expired, 60000);
+            } else if (!active.length) {
+                view.show(`<h2>Request approval</h2><p>${safe(mine.error || "No registered TrustME device for this account.")}</p>`, [cancel]);
+            } else {
+                let picked = active[0];
+                view.show(`<h2>Request approval</h2><p>This device is not trusted. Choose a registered device.</p>${top}`,
+                    [...active.map(d => [deviceName(d.label), () => {}, "dev"]), ["Send request", () => send(picked)], cancel]);
+                view.root.querySelectorAll("button.dev").forEach((b, i) => {
+                    b.classList.toggle("on", !i);
+                    b.onclick = () => { picked = active[i]; view.root.querySelectorAll("button.dev").forEach(x => x.classList.toggle("on", x === b)); };
+                });
+            }
+        });
+    }
+
     function approve({ api, dev, r }) {
         return new Promise(finish => {
-            const info = JSON.parse(r.agent), ref = r.id.slice(0, 8).toUpperCase(), view = shell(), end = () => { view.close(); finish(); };
+            const info = JSON.parse(r.agent), ref = r.id.slice(0, 8).toUpperCase(), view = sheet(["Review", "PIN", "Done"]), end = () => { view.close(); finish(); };
             const post = async (action, id, extra) => {
                 return meDevice.post(api, action, { id: r.id, ...extra, ...await meDevice.proof(dev, `:${r.id}:${id}`) });
             };
-            view.root.className = "ap";
             let over = false;
             const stop = () => { over = true; clearInterval(timer); };
             const tick = () => {
                 const left = Math.max(0, r.expires - Math.floor(Date.now() / 1000));
                 const t = view.q(".left");
-                if (t) { t.textContent = `00:${String(left).padStart(2, "0")}`; view.q(".t i").style.width = left / .6 + "%"; }
+                if (t) { t.textContent = `00:${String(left).padStart(2, "0")}`; view.q(".tbar i").style.width = left / .6 + "%"; }
                 if (!left) { stop(); result(view, "", "Session expired", "This request expired to keep your account safe.", "Done", end); }
             };
             const reject = async () => { stop(); await post("reject", "reject"); result(view, "bad", "Request rejected", "Nothing was approved.", "Done", end);
@@ -396,21 +510,19 @@
                 const number = await digits(view, "Match the number", "Enter the number shown on the other screen.", 2);
                 if (info.enroll && r.slots) replace = await new Promise(done => view.show("<h2>Replace a device</h2><p>You already have 3 devices. Choose one to remove.</p>",
                     r.slots.map(d => [`${d.created_at.slice(0, 10)} · ${d.label.slice(0, 40)}`, () => done(d.id), "no"])));
+                view.steps.set(2);
                 const pin = await digits(view, "Enter PIN", "Enter this device’s 6-digit PIN to approve.", 6);
                 if (over) return;
                 stop();
-                view.show('<div class="spin"></div><h2>Verifying transaction…</h2><p>Contacting the TrustME security server.</p>');
+                view.show('<div class="spin"></div><h2>Verifying TrustME…</h2><p>Contacting the TrustME security server.</p>');
                 const out = await post("approve", number, { number, pin, replace });
+                if (out.success) view.steps.set(4);
                 out.success ? result(view, "ok", "Transaction approved", "Your TrustME confirmation was received.", "Done / Back", end, [["Details", info.summary], ["Reference", ref]]) : result(view, "bad", "Not approved", out.error, "Done", end);
             };
             view.x.onclick = () => { stop(); end(); };
             const [head, ...rest] = info.summary.split(":");
-            view.show(`<div class="card t" style="margin:0"><div class="row"><span>🕒 Confirm before time runs out</span><b class="left" style="font-size:14px;color:#d97706"></b></div><div class="bar" style="margin:4px 0 0;height:8px"><i style="background:#f59e0b"></i></div></div>
-<div class="card" style="border-radius:24px;padding:20px"><div style="text-align:center;padding-bottom:14px;border-bottom:1px dashed var(--line)"><span class="pill wait">${info.enroll ? "New device" : "Transaction approval"}</span><div class="label" style="margin-top:10px">${info.enroll ? "Request" : "Transaction"}</div><div class="big">${safe(head)}</div></div>
-<div class="row" style="justify-content:flex-start;padding:14px 0;border-bottom:1px solid var(--line)"><span class="av" style="color:#fff">ME</span><div style="min-width:0;text-align:left"><div class="label">Details</div><b>${safe(rest.join(":").trim() || "M&E Connect")}</b></div></div>
-<div class="row"><span>Reference</span><b>${ref}</b></div><div class="row"><span>Date &amp; time</span><b>${new Date().toLocaleString("en-GB")}</b></div><div class="row"><span>📱 Device</span><b>${device()}</b></div></div>
-<div class="note"><span>⚠️</span><span>Check that all details are correct. <b>Only approve</b> transactions you made yourself.</span></div>`,
-                [["✓ Approve transaction", accept, "go"], ["✕ Reject request", reject, "no"]]);
+            view.show(`<h2>Approval Required</h2>${banner(info.enroll ? "New device" : "Transaction", head, rest.join(":").trim() || "M&E Connect")}${details([["Reference", ref], ["Date & time", new Date().toLocaleString("en-GB")], ["Device", device()]])}<div class="row"><span>Time remaining</span><b class="left"></b></div><div class="tbar"><i></i></div><p>Only approve transactions you made yourself.</p>`,
+                [["✕ Reject", reject, "no"], ["✓ Approve", accept, "go"]]);
             const timer = setInterval(tick, 1000);
             tick();
         });
@@ -487,5 +599,5 @@
         })();
         return skipped;
     }
-    window.TrustMEUI = { sigBox, sigShow, screen: shell, activate, biometric, approve, result, onboard };
+    window.TrustMEUI = { confirm, sigBox, sigShow, screen: shell, activate, biometric, approve, result, onboard };
 })();

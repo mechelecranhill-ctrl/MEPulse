@@ -129,58 +129,16 @@
 
     // popup sahkan transaksi; pulangkan token sekali guna, atau null jika batal
     let pending;
+    const ui = () => window.TrustMEUI ? Promise.resolve() : new Promise((ok, no) => {
+        const x = document.createElement("script");
+        x.src = "trustme-ui.js"; x.onload = ok; x.onerror = no;
+        document.head.appendChild(x);
+    });
     window.meTxn = (api, ask) => {
         if (pending) return pending.then(() => window.meTxn(api, ask));
-        return (pending = new Promise(resolve => {
-            const box = document.createElement("div");
-            box.style.cssText = "position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);height:fit-content;margin:auto;max-width:340px;z-index:99999;filter:drop-shadow(0 12px 28px rgba(0,0,0,.35))";
-            const btn = "width:100%;padding:12px;margin-top:8px;border:0;border-radius:10px;font-weight:700";
-            box.innerHTML = `<div style="background:#fff;color:#111;border-radius:20px;padding:24px;width:100%;max-width:340px;box-sizing:border-box;text-align:center">
-                <h3 style="margin:0 0 8px">TrustME</h3>
-                <p data-what style="font-weight:700;font-size:14px;margin:0 0 12px"></p>
-                <input data-pin type="password" inputmode="numeric" maxlength="6" placeholder="6-digit PIN" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;text-align:center;font-size:20px">
-                <p data-msg style="font-size:14px"></p>
-                <button type="button" data-ok style="${btn};background:#1E1B4B;color:#fff">Confirm with PIN</button>
-                <button type="button" data-bio hidden style="${btn};background:#F5B301;color:#17163a">Confirm with biometrics</button>
-                <button type="button" data-phone style="${btn};background:#eef;color:#1E1B4B">Approve on phone</button>
-                <button type="button" data-no style="${btn};background:none;color:#666">Cancel</button></div>`;
-            document.body.appendChild(box);
-            box.querySelector("[data-what]").textContent = ask.summary;
-            const q = k => box.querySelector(`[data-${k}]`);
-            const say = t => { q("msg").textContent = t; };
-            let closed = false;
-            const done = txn => {
-                closed = true; pending = null; box.remove();
-                resolve(txn);
-            };
-            const guard = fn => async () => { try { await fn(); } catch (e) { say("Something went wrong. Try again."); } };
-            q("no").onclick = () => done(null);
-            q("ok").onclick = guard(async () => {
-                const dev = await load(localStorage.getItem("me_user"));
-                if (!dev) return say("TrustME is not active on this device.");
-                const out = await post(api, "authorize", { tx: ask.tx, pin: q("pin").value, ...await proof(dev) });
-                out.txn ? done(out.txn) : say(out.error);
-            });
-            bioRecord().then(rec => { q("bio").hidden = !rec; });
-            q("bio").onclick = guard(async () => {
-                const dev = await load(localStorage.getItem("me_user"));
-                if (!dev) return say("TrustME is not active on this device.");
-                const bio = await bioAssert(api);
-                const out = await post(api, "authorize", { tx: ask.tx, bio, ...await proof(dev) });
-                out.txn ? done(out.txn) : say(out.error);
-            });
-            q("phone").onclick = guard(async () => {
-                window.meAskedAt = Date.now();
-                const req = await post(api, "request", { tx: ask.tx });
-                if (!req.id) return say(req.error);
-                say(`Open approve.html on your phone and enter ${req.number}`);
-                for (let i = 0; i < 40 && !closed; i++) {
-                    await new Promise(r => setTimeout(r, 3000));
-                    const out = await post(api, "status", { id: req.id });
-                    if (!out.waiting) return out.txn ? done(out.txn) : say(out.error);
-                }
-                say("Timed out. Try again.");
-            });
-        }));
+        return (pending = ui()
+            .then(() => window.TrustMEUI.confirm({ api, ask, dev: () => load(localStorage.getItem("me_user")), bioRecord, bioAssert }))
+            .catch(() => null)
+            .finally(() => { pending = null; }));
     };
 })();
