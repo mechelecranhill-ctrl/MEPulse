@@ -7,34 +7,118 @@
         return n;
     };
 
+    /* Toast Hidup: satu gaya toast untuk seluruh app */
+    const KINDS = {
+        success: ['Success', '#10B981', '#F1FBF6', '#022C22', '<circle cx="14" cy="14" r="11" stroke="#fff8" stroke-width="1.5" stroke-dasharray="2.5 2"/><path class="th-check" d="M8.5 14.2l3.8 3.8 7.2-7.8" stroke="#fff" stroke-width="2.6"/>'],
+        error: ['Failed', '#F43F5E', '#FFF1F3', '#4C0519', '<g class="th-plug-l" stroke="#E11D48" stroke-width="2.5"><path d="M1 14h5M11 12h2M11 16h2"/><rect x="6" y="10" width="4" height="8" rx="1.5" fill="#E11D48"/></g><path class="th-spark" stroke="#FB7185" stroke-width="1.8" d="M14 6v4M14 18v4"/><g class="th-plug-r" stroke="#E11D48" stroke-width="2.5"><path d="M22 14h5"/><rect x="18" y="10" width="4" height="8" rx="1.5" fill="#E11D48"/></g>'],
+        info: ['Notice', '#0EA5E9', '#EFF9FF', '#082F49', '<g class="th-plane"><path d="M23 5L10 14l5 6z" fill="#0EA5E9"/><path d="M23 5L10 14l-5-2.500z" fill="#38BDF8"/></g><path class="th-trail" d="M4 23c3-4 5-5 8-7" stroke="#38BDF8" stroke-width="1.8"/>'],
+        warn: ['Attention', '#F59E0B', '#FFFBEB', '#451A03', '<g class="th-bell" stroke="#D97706" stroke-width="2.2"><path d="M20 11a6 6 0 00-12 0c0 7-3 8-3 8h18s-3-1-3-8M12 22.500a2.300 2.300 0 004 0"/></g>']
+    };
+    KINDS.sent = ['Sent', ...KINDS.info.slice(1)];
+
+    const css = el('style', '', `
+.th-stage{position:fixed;z-index:2147483647;top:calc(16px + env(safe-area-inset-top,0px));left:16px;right:16px;margin:auto;max-width:28rem;max-height:90vh;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none;padding-bottom:24px}
+.th{--c:#0EA5E9;position:relative;overflow:hidden;flex:none;pointer-events:auto;box-sizing:border-box;max-width:100%;display:flex;align-items:center;gap:12px;padding:9px 18px 10px 10px;border-radius:30px;background:var(--bg);color:var(--ink);box-shadow:0 18px 36px -12px color-mix(in srgb,var(--c) 40%,transparent),0 4px 12px #1c1b180a,inset 0 1px 0 #ffffffe6;font:500 12px/1.4 var(--font,system-ui);text-align:left;cursor:pointer;animation:th-pop .44s cubic-bezier(.22,1,.36,1) both}
+.th--error{animation-name:th-wobble;animation-duration:.56s}
+.th--card{width:100%;flex-direction:column;align-items:stretch;border-radius:24px;padding:12px;cursor:default;overflow:visible}
+.th-head{display:flex;align-items:center;gap:12px}
+.th-ico{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent)}
+.th--success .th-ico{background:var(--c);animation:th-seal .48s .1s both}
+.th--warn .th-ico{box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 45%,transparent)}
+.th-ico svg{width:28px;height:28px;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.th-copy{flex:1;min-width:0;white-space:pre-line;overflow-wrap:anywhere}
+.th-copy b{display:block;font:700 14px/1.3 "Space Grotesk",var(--font,system-ui)}
+.th-bar{position:absolute;left:22px;right:22px;bottom:0;height:2px;background:var(--c);transform-origin:left;animation:th-drain linear forwards}
+.th:hover .th-bar{animation-play-state:paused}
+.th button{width:auto;margin:0;border:0;border-radius:999px;font:700 12px var(--font,system-ui);cursor:pointer}
+.th .th-x{align-self:flex-start;background:none;color:inherit;box-shadow:none!important;font-size:18px;padding:0 4px;opacity:.6}
+.th-body{background:#fff;color:#1f2937;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:8px}
+.th-actions{display:flex;flex-direction:column;gap:8px}
+.th .th-btn{padding:10px 14px;background:var(--b,#16161A);color:#fff}
+.th .th-btn i{margin-right:6px}
+.th-out{animation:th-out .26s ease-in forwards!important}
+.th-check{stroke-dasharray:28;stroke-dashoffset:28;animation:th-draw .34s .36s forwards}
+.th-plug-l{animation:th-plug-l .42s .14s both}.th-plug-r{animation:th-plug-r .42s .14s both}
+.th-spark{transform-origin:center;animation:th-spark .6s .2s both}
+.th-plane{animation:th-plane .62s .1s both}
+.th-trail{stroke-dasharray:4 3;animation:th-draw .55s .08s both}
+.th-bell{transform-origin:14px 4px;animation:th-bell .9s .18s both}
+@keyframes th-pop{0%{opacity:0;transform:translateY(-22px) scale(.9)}65%{opacity:1;transform:translateY(3px) scale(1.02)}}
+@keyframes th-wobble{0%{opacity:0;transform:scale(.92)}18%{opacity:1;transform:translateX(-7px)}34%{transform:translateX(6px)}50%{transform:translateX(-4px)}68%{transform:translateX(2px)}}
+@keyframes th-out{to{opacity:0;transform:translateY(-6px) scale(.88);filter:blur(3px)}}
+@keyframes th-drain{to{transform:scaleX(0)}}
+@keyframes th-seal{0%{opacity:0;transform:translateY(-16px) scale(1.38) rotate(-14deg)}55%{opacity:1;transform:scale(.88) rotate(3deg)}78%{transform:scale(1.06) rotate(-2deg)}}
+@keyframes th-draw{from{stroke-dashoffset:28}to{stroke-dashoffset:0}}
+@keyframes th-plug-l{from{transform:translateX(2.500px)}to{transform:translateX(-1px)}}
+@keyframes th-plug-r{from{transform:translateX(-2.500px)}to{transform:translateX(1px)}}
+@keyframes th-spark{0%{opacity:0;transform:scale(.4)}30%{opacity:1;transform:scale(1.25)}100%{opacity:0;transform:scale(.6)}}
+@keyframes th-plane{0%{opacity:0;transform:translate(-14px,9px) rotate(-18deg)}62%{opacity:1;transform:translate(2px,-2px) rotate(6deg)}}
+@keyframes th-bell{15%{transform:rotate(18deg)}30%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}60%{transform:rotate(-9deg)}75%{transform:rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){.th,.th :not(.th-bar){animation-duration:1ms!important;animation-delay:0s!important}}
+@media print{.th-stage{display:none!important}}`);
+    document.head.appendChild(css);
+
+    function build(type, title, message) {
+        if (type === 'warning') type = 'warn';
+        if (!KINDS[type]) type = 'info';
+        const [label, c, bg, ink, art] = KINDS[type];
+        let stage = document.querySelector('.th-stage');
+        if (!stage) { stage = el('div', 'th-stage'); stage.id = 'th-toast-stage'; document.body.appendChild(stage); }
+        const node = el('div', `th th--${type}`);
+        node.style.cssText = `--c:${c};--bg:${bg};--ink:${ink}`;
+        node.setAttribute('role', type === 'error' || type === 'warn' ? 'alert' : 'status');
+        const ico = el('span', 'th-ico');
+        ico.innerHTML = `<svg viewBox="0 0 28 28">${art}</svg>`;
+        const copy = el('span', 'th-copy');
+        copy.append(el('b', '', title || label), el('span', '', String(message ?? '')));
+        const close = () => { node.classList.add('th-out'); setTimeout(() => node.remove(), 260); };
+        return { node, stage, ico, copy, close };
+    }
+
     function toast(message, type = 'info', duration) {
         if (!document.body) return null;
-        let stack = document.querySelector('.ui-toasts');
-        if (!stack) stack = document.getElementById('appToastContainer');
-        if (!stack) { stack = el('div', 'ui-toasts'); document.body.appendChild(stack); }
-
-        if (type === 'warning') type = 'warn';
-        const urgent = type === 'error' || type === 'warn';
-        if (duration == null) duration = urgent ? 6000 : 3500;
-
-        const node = el('div', `ui-toast ui-toast--${type}`);
-        node.setAttribute('role', urgent ? 'alert' : 'status');
-        const close = el('button', 'ui-toast__close', '×');
-        close.type = 'button';
-        close.setAttribute('aria-label', 'Close');
-        close.onclick = () => node.remove();
-        const icons = { success: 'fa-circle-check', error: 'fa-circle-xmark', warn: 'fa-triangle-exclamation', info: 'fa-circle-info' };
-        node.append(el('i', `fa-solid ${icons[type] || icons.info}`), el('span', 'ui-toast__msg', String(message)), close);
-        stack.appendChild(node);
-
+        const t = build(type, '', message);
+        if (duration == null) duration = type === 'error' || type === 'warn' || type === 'warning' ? 6000 : 4400;
+        t.node.append(t.ico, t.copy);
+        t.node.onclick = t.close;
         if (duration > 0) {
-            let timer;
-            const start = () => { clearTimeout(timer); timer = setTimeout(() => node.remove(), duration); };
-            node.onmouseenter = node.onfocusin = () => clearTimeout(timer);
-            node.onmouseleave = node.onfocusout = start;
-            start();
+            const bar = el('span', 'th-bar');
+            bar.style.animationDuration = duration + 'ms';
+            bar.onanimationend = e => { e.stopPropagation(); t.close(); };
+            t.node.appendChild(bar);
         }
-        return node;
+        t.stage.appendChild(t.node);
+        return t.node;
+    }
+
+    /* Toast dengan butang. Kekal sampai butang atau × ditekan. title/label = teks; message/html = HTML dari kod app sahaja. */
+    function choice({ type = 'warn', title = '', subtitle = '', message = '', html = '', actions = [], onDismiss = null } = {}) {
+        if (!document.body) return { close() {}, el: null };
+        const t = build(type, title, subtitle);
+        t.node.classList.add('th--card');
+        const head = el('div', 'th-head');
+        const x = el('button', 'th-x', '\u00d7');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Close');
+        x.onclick = () => { t.close(); if (onDismiss) onDismiss(); };
+        head.append(t.ico, t.copy, x);
+        t.node.appendChild(head);
+        if (message) { const m = el('div'); m.innerHTML = message; t.node.appendChild(m); }
+        if (html) { const b = el('div', 'th-body'); b.innerHTML = html; t.node.appendChild(b); }
+        const colours = { blue: '#0284C7', emerald: '#059669', purple: '#7C3AED', red: '#E11D48', gray: '#6E6B63' };
+        const wrap = el('div', 'th-actions');
+        actions.forEach(a => {
+            const b = el('button', 'th-btn');
+            b.type = 'button';
+            b.style.setProperty('--b', colours[a.cls] || '#16161A');
+            if (a.icon) b.appendChild(el('i', 'fa-solid ' + a.icon));
+            b.append(a.label);
+            b.onclick = () => { try { if (a.onClick) a.onClick(); } finally { t.close(); } };
+            wrap.appendChild(b);
+        });
+        t.node.appendChild(wrap);
+        t.stage.appendChild(t.node);
+        return { close: t.close, el: t.node };
     }
 
     let queue = Promise.resolve();
@@ -110,6 +194,7 @@
 
     window.UI = {
         toast,
+        choice,
         dialog,
         alert: (message, title) => dialog({ message, title }),
         confirm: (message, opts = {}) => dialog({ title: 'Please confirm', confirmText: 'Confirm', cancelText: 'Cancel', ...opts, message })
